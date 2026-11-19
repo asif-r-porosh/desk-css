@@ -10,7 +10,7 @@ There is no JavaScript and no build step. These rules are the same for every age
 2. Write plain HTML first. `button`, `input`, `select`, `textarea`, `table`, `dialog`, `details`, `progress`, `h1` to `h6`, `blockquote`, `pre` and the rest need no class.
 3. Do not set colors, fonts, sizes or spacing with `style=""`. Change a token on `:root` instead (see Tokens). Project CSS goes outside any `@layer`; it wins over desk.css without `!important`.
 4. Icons are characters, never classes. Look the code up with `python3 check.py --icon <word>`, or in `icons.json`. Never write a code from memory.
-5. After writing or changing a page, run `python3 check.py page.html`. Fix every `ERROR`. Fix every `WARN` unless there is a stated reason. Repeat until it prints `0 errors`.
+5. After writing or changing a page, run `python3 check.py page.html` (for a page served from a web root, with links like `/desk/desk.min.css`: `python3 check.py --root <web-root> page.html`). Fix every `ERROR`. Fix every `WARN` unless there is a stated reason. Repeat until it prints `0 errors`.
 6. Do not add what the library leaves out: a 12-column grid, a spacing utility for every side, JavaScript widgets, fonts beyond Latin.
 7. Keep markup accessible: `<html lang>`, `alt` on images, a `<label>` for every field, `aria-label` on icon-only buttons, one `<main>`, headings in order, `tabindex="0"` on a `.table-wrap` and on a `<pre>`.
 
@@ -92,6 +92,16 @@ An icon is one private-use character typed into text. It takes the size and colo
   <span>smpp://</span>
   <input aria-label="Host" value="10.20.4.17">
   <span>:2775</span>
+</div>
+```
+
+A `.group` of buttons is a segmented control. The pressed one carries `aria-pressed="true"` (or `aria-current` for a view switch) and is filled with the accent:
+
+```html
+<div class="group" role="group" aria-label="Period">
+  <button aria-pressed="true">Day</button>
+  <button aria-pressed="false">Week</button>
+  <button aria-pressed="false">Month</button>
 </div>
 ```
 
@@ -337,7 +347,7 @@ Any class not named here is an error. Classes in the page's own `<style>` are th
 - Utilities: `muted faint text-xs text-sm text-lg text-xl text-left text-center text-right text-ok text-warn text-danger text-info text-accent truncate w-full hidden sr-only`
 - From the icons stylesheet: `icon-lg spin`
 
-Attributes the library reacts to: `aria-current`, `aria-busy`, `aria-invalid`, `aria-selected`, `data-tip`, `popover`, `commandfor`, `command`, `role="switch"`.
+Attributes the library reacts to: `aria-current`, `aria-busy`, `aria-invalid`, `aria-pressed`, `aria-selected`, `data-tip`, `popover`, `commandfor`, `command`, `role="switch"`.
 
 ## Limits
 

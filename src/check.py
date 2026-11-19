@@ -3,6 +3,7 @@
 
   python3 check.py page.html [more.html ...]
   python3 check.py --strict page.html      # warnings fail too
+  python3 check.py --root public views/*.html   # resolve /root-relative links under public/
   python3 check.py --icon home             # look up icon codes by name or group
 
 Prints one line per finding:  file:line: ERROR [code] message
@@ -155,6 +156,9 @@ def suggest(name, known):
     return ", ".join(near)
 
 
+ROOT_DIR = None  # set by --root: where a link href starting with / is resolved
+
+
 def find_css(page, page_dir):
     """Return (desk css path, other local css texts)."""
     desk = None
@@ -165,7 +169,11 @@ def find_css(page, page_dir):
         href = node.attrs.get("href") or ""
         if re.match(r"^[a-z][a-z0-9+.-]*:|^//", href, re.I):
             continue
-        path = os.path.normpath(os.path.join(page_dir, href.split("?")[0].split("#")[0]))
+        href = href.split("?")[0].split("#")[0]
+        if href.startswith("/") and ROOT_DIR:
+            path = os.path.normpath(os.path.join(ROOT_DIR, href.lstrip("/")))
+        else:
+            path = os.path.normpath(os.path.join(page_dir, href))
         if not os.path.isfile(path):
             continue
         if re.match(r"^desk(\.min)?\.css$", os.path.basename(path)):
@@ -405,7 +413,15 @@ def icon_lookup(words):
 def main(argv):
     if argv and argv[0] == "--icon":
         return icon_lookup(argv[1:]) if len(argv) > 1 else icon_lookup([""])
+    global ROOT_DIR
     strict = "--strict" in argv
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            sys.stdout.write(__doc__)
+            return 2
+        ROOT_DIR = os.path.abspath(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     files = [a for a in argv if not a.startswith("--")]
     if not files or "-h" in argv or "--help" in argv:
         sys.stdout.write(__doc__)

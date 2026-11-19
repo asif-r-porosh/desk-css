@@ -329,6 +329,11 @@
   .group > * + * { margin-inline-start: -1px; }
   .group > :is(input, select, textarea) { flex: 1; min-width: 0; }
   .group > :is(input, select, button, .btn):focus-visible { position: relative; z-index: 1; }
+  /* segmented control: the pressed or current button of a joined group is filled */
+  .group > :is(button, .btn):is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+    position: relative; z-index: 1;
+    background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-on);
+  }
   .group > span {
     display: flex; align-items: center; padding: 0 var(--s-3); white-space: nowrap;
     background: var(--bg-2); color: var(--fg-2); border: 1px solid var(--line-2);
