@@ -382,6 +382,13 @@ def check_file(path):
             report.warn(node.line, "scroll-focus", '%s scrolls: add tabindex="0" so the keyboard can reach it'
                         % ("<pre>" if node.tag == "pre" else ".table-wrap"))
 
+    for node in by_tag("table"):
+        up = node.parent
+        while up is not None and not up.has_class("table-wrap"):
+            up = up.parent
+        if up is None:
+            report.warn(node.line, "table-wrap", "<table> is not inside .table-wrap: a wide table would widen the whole page on a phone")
+
     # --- style
     for line, css in page.styles:
         if "!important" in strip_css(css):

@@ -135,14 +135,16 @@
       <h3>Bordered, inside a card</h3>
       <div class="card">
         <header><h4>&#xF0849; Top aggregators by volume</h4><span class="badge">today</span></header>
-        <table class="bordered compact">
-          <thead><tr><th>Aggregator</th><th>Type</th><th class="num">Messages</th><th class="num">Share</th></tr></thead>
-          <tbody>
-            <tr><td>Aggregator 01</td><td><span class="badge info">OTP</span></td><td class="num">4,920,118</td><td class="num">15.6%</td></tr>
-            <tr><td>Aggregator 02</td><td><span class="badge">Promo</span></td><td class="num">3,744,092</td><td class="num">11.9%</td></tr>
-            <tr><td>Aggregator 03</td><td><span class="badge info">OTP</span></td><td class="num">2,615,307</td><td class="num">8.3%</td></tr>
-          </tbody>
-        </table>
+        <div class="table-wrap" tabindex="0">
+          <table class="bordered compact">
+            <thead><tr><th>Aggregator</th><th>Type</th><th class="num">Messages</th><th class="num">Share</th></tr></thead>
+            <tbody>
+              <tr><td>Aggregator 01</td><td><span class="badge info">OTP</span></td><td class="num">4,920,118</td><td class="num">15.6%</td></tr>
+              <tr><td>Aggregator 02</td><td><span class="badge">Promo</span></td><td class="num">3,744,092</td><td class="num">11.9%</td></tr>
+              <tr><td>Aggregator 03</td><td><span class="badge info">OTP</span></td><td class="num">2,615,307</td><td class="num">8.3%</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -407,7 +409,7 @@
           <h6>Heading six</h6>
         </div>
         <div>
-          <p>Body text is Hanken Grotesk at weight 450. <strong>Strong is 600.</strong> <a href="#type">Links</a> are underlined softly. <mark>Marked text</mark>, <small>small text</small>, and <abbr title="Delivery report">DLR</abbr> with a title.</p>
+          <p>Body text is IBM Plex Sans at weight 400. <strong>Strong is 600.</strong> <a href="#type">Links</a> are underlined softly. <mark>Marked text</mark>, <small>small text</small>, and <abbr title="Delivery report">DLR</abbr> with a title.</p>
           <p>Inline <code>submit_sm_resp</code> and keys like <kbd>Ctrl</kbd> + <kbd>K</kbd>. Slashed zero for IDs: <span class="mono zero">MSG-00A1F0</span>.</p>
           <ul>
             <li>Unordered list item</li>
@@ -420,7 +422,7 @@
           <blockquote>Measure twice, route once.</blockquote>
         </div>
       </div>
-<pre tabindex="0"><code># JetBrains Mono, weight 450
+<pre tabindex="0"><code># IBM Plex Mono, weight 400
 $ smppctl bind status --route OA-02
 OA-02  degraded  window=10  inflight=10  dlr_p95=94.0s</code></pre>
     </section>

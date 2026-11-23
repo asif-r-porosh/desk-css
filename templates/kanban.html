@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="../dist/desk.css">
 <link rel="stylesheet" href="../dist/desk.icons.css">
 <style>
-  /* Board pieces desk.css does not have yet: the scrolling column row, the column surface and an initials avatar. */
+  /* Board pieces desk.css does not have yet: the scrolling column row, the column surface, an initials avatar, and the drag and menu states. */
   main { min-width: 0; }
   .board { display: flex; gap: var(--s-4); align-items: flex-start; overflow-x: auto; padding-bottom: var(--s-3); scroll-snap-type: x proximity; }
   .col { flex: 1 0 16rem; max-width: 24rem; scroll-snap-align: start; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-3); }
@@ -18,6 +18,19 @@
   .col .card > * + * { margin-top: var(--s-3); }
   .col .card h3 { margin: 0; font-size: var(--fs-md); font-weight: var(--w-bold); line-height: 1.3; }
   .col .card .row.top > .ghost { margin: calc(-1 * var(--s-1)) calc(-1 * var(--s-1)) 0 0; }
+  .col > .stack { min-height: 3rem; }
+  .col > .stack:not(:has(> .card:not([hidden])))::before { content: "No cards"; display: block; padding: var(--s-3); text-align: center; color: var(--fg-2); font-size: var(--fs-sm); }
+  .col.over { outline: 2px dashed var(--accent-ink); outline-offset: -2px; }
+  .col .card { cursor: grab; }
+  .col .card.dragging { opacity: .45; }
+  .drop-mark { height: 3px; margin-block: calc(-1 * var(--s-1)); border-radius: 2px; background: var(--accent); pointer-events: none; }
+  #filter [aria-current="true"] { font-weight: var(--w-bold); color: var(--accent-ink); }
+  #card-menu { position: fixed; inset: auto; margin: 0; padding: var(--s-1); min-width: 12rem; background: var(--bg-raised); color: var(--fg); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+  #card-menu p { margin: 0; padding: var(--s-1) var(--s-2); }
+  #card-menu hr { margin: var(--s-1) 0; }
+  #card-menu button { display: flex; width: 100%; justify-content: flex-start; background: none; border-color: transparent; box-shadow: none; }
+  #card-menu button:hover:not(:disabled) { background: var(--bg-2); }
+  #card-menu button:disabled { font-weight: var(--w-bold); opacity: 1; color: var(--fg-2); }
   .avatar { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 50%;
             background: var(--accent-bg); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: var(--w-bold); }
 </style>
@@ -61,16 +74,13 @@
       <div class="row between">
         <h1>Product board</h1>
         <div class="row">
-          <div class="group">
-            <input type="search" placeholder="Search cards" aria-label="Search cards">
-            <button class="icon" aria-label="Search">&#xF0349;</button>
-          </div>
-          <details class="dropdown end">
+          <input type="search" id="q" placeholder="Search cards" aria-label="Search cards">
+          <details class="dropdown end" id="filter">
             <summary>&#xF0232; Filter</summary>
             <ul>
-              <li><a href="#top">All cards</a></li>
-              <li><a href="#top">Assigned to me</a></li>
-              <li><a href="#top">Due this week</a></li>
+              <li><button type="button" data-filter="all" aria-current="true">All cards</button></li>
+              <li><button type="button" data-filter="mine">Assigned to me</button></li>
+              <li><button type="button" data-filter="bugs">Bugs</button></li>
             </ul>
           </details>
           <button class="primary" commandfor="new-card" command="show-modal">&#xF0415; New card</button>
@@ -78,16 +88,16 @@
       </div>
 
       <div class="board">
-      <section class="col" aria-label="Backlog">
+      <section class="col" aria-label="Backlog" data-col="Backlog">
         <header class="row nowrap between">
           <h2>Backlog <span class="badge">4</span></h2>
           <button class="ghost icon sm" aria-label="Add a card to Backlog" commandfor="new-card" command="show-modal">&#xF0415;</button>
         </header>
         <div class="stack">
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Write the onboarding checklist</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge info">Docs</span>
           <div class="row nowrap between">
@@ -95,10 +105,10 @@
             <span class="avatar" title="MC">MC</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Pick a date for the user interviews</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge warn">Research</span>
           <div class="row nowrap between">
@@ -106,10 +116,10 @@
             <span class="avatar" title="TA">TA</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Review the icon set for gaps</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge ">Design</span>
           <div class="row nowrap between">
@@ -117,10 +127,10 @@
             <span class="avatar" title="RS">RS</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Plan the winter release notes</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge info">Docs</span>
           <div class="row nowrap between">
@@ -131,16 +141,16 @@
         </div>
       </section>
 
-      <section class="col" aria-label="In progress">
+      <section class="col" aria-label="In progress" data-col="In progress">
         <header class="row nowrap between">
           <h2>In progress <span class="badge">3</span></h2>
           <button class="ghost icon sm" aria-label="Add a card to In progress" commandfor="new-card" command="show-modal">&#xF0415;</button>
         </header>
         <div class="stack">
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Rebuild the settings screen</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge ">Design</span>
           <div class="stack" style="--gap:.25rem">
@@ -152,10 +162,10 @@
             <span class="avatar" title="RS">RS</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Fix the export timeout</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge danger">Bug</span>
           <div class="stack" style="--gap:.25rem">
@@ -167,10 +177,10 @@
             <span class="avatar" title="OF">OF</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Set up the weekly summary email</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge ok">Feature</span>
           <div class="stack" style="--gap:.25rem">
@@ -185,16 +195,16 @@
         </div>
       </section>
 
-      <section class="col" aria-label="Review">
+      <section class="col" aria-label="Review" data-col="Review">
         <header class="row nowrap between">
           <h2>Review <span class="badge">2</span></h2>
           <button class="ghost icon sm" aria-label="Add a card to Review" commandfor="new-card" command="show-modal">&#xF0415;</button>
         </header>
         <div class="stack">
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Update the pricing page copy</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge info">Docs</span>
           <div class="row nowrap between">
@@ -202,10 +212,10 @@
             <span class="avatar" title="NR">NR</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Add keyboard shortcuts to the table</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge ok">Feature</span>
           <div class="row nowrap between">
@@ -216,16 +226,16 @@
         </div>
       </section>
 
-      <section class="col" aria-label="Done">
+      <section class="col" aria-label="Done" data-col="Done">
         <header class="row nowrap between">
           <h2>Done <span class="badge">3</span></h2>
           <button class="ghost icon sm" aria-label="Add a card to Done" commandfor="new-card" command="show-modal">&#xF0415;</button>
         </header>
         <div class="stack">
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Move the docs to the new layout</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge info">Docs</span>
           <div class="row nowrap between">
@@ -233,10 +243,10 @@
             <span class="avatar" title="MC">MC</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Fix the login redirect loop</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge danger">Bug</span>
           <div class="row nowrap between">
@@ -244,10 +254,10 @@
             <span class="avatar" title="OF">OF</span>
           </div>
         </article>
-        <article class="card">
+        <article class="card" draggable="true">
           <div class="row nowrap between top">
             <h3>Choose a font for the app</h3>
-            <button class="ghost icon sm" aria-label="Card actions">&#xF01D9;</button>
+            <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
           </div>
           <span class="badge ">Design</span>
           <div class="row nowrap between">
@@ -270,7 +280,7 @@
     </header>
     <div class="field">
       <label for="k-title">Title</label>
-      <input id="k-title" required>
+      <input id="k-title" required autofocus>
     </div>
     <div class="grid cols-2">
       <div class="field">
@@ -289,8 +299,33 @@
   </form>
 </dialog>
 
+<div id="card-menu" popover>
+  <p class="text-xs muted">Move to</p>
+  <div id="card-moves"></div>
+  <hr>
+  <button type="button" data-act="up">&#xF0143; Move up</button>
+  <button type="button" data-act="down">&#xF0140; Move down</button>
+  <hr>
+  <button type="button" data-act="delete" class="text-danger">&#xF01B4; Delete</button>
+</div>
+
+<template id="card-tpl">
+  <article class="card" draggable="true">
+    <div class="row nowrap between top">
+      <h3></h3>
+      <button class="ghost icon sm" aria-label="Card actions" aria-haspopup="true" aria-controls="card-menu">&#xF01D9;</button>
+    </div>
+    <span class="badge">New</span>
+    <div class="row nowrap between">
+      <div class="row nowrap"><span class="text-xs muted nowrap" data-due></span></div>
+      <span class="avatar" title="MC">MC</span>
+    </div>
+  </article>
+</template>
+
+<p id="live" class="sr-only" role="status"></p>
+
 <script>
-  // Cards do not move in this template; that needs script. Only the two header buttons use it, for page settings.
   const root = document.documentElement;
   document.getElementById('theme-btn').addEventListener('click', () => {
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -299,6 +334,164 @@
   document.getElementById('density-btn').addEventListener('click', () => {
     if (root.dataset.density === 'compact') delete root.dataset.density; else root.dataset.density = 'compact';
   });
+
+  // The board lives in the page: cards move in the DOM and nothing is saved. Keep the cards where the app keeps its data.
+  const board = document.querySelector('.board');
+  const cols = [...board.querySelectorAll('.col')];
+  const search = document.getElementById('q');
+  const filterBox = document.getElementById('filter');
+  const menu = document.getElementById('card-menu');
+  const live = document.getElementById('live');
+  const stackOf = col => col.querySelector(':scope > .stack');
+  const nameOf = col => col.dataset.col;
+  const titleOf = card => card.querySelector('h3').textContent.trim();
+  const say = text => { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 40); };
+  let filter = 'all';
+
+  // Counts and filtering: the badge in each column header shows the cards that are visible.
+  function refresh() {
+    const needle = search.value.trim().toLowerCase();
+    for (const col of cols) {
+      let shown = 0;
+      for (const card of stackOf(col).querySelectorAll('.card')) {
+        const owner = card.querySelector('.avatar').textContent;
+        const tag = card.querySelector('.badge').textContent.trim();
+        const ok = (!needle || titleOf(card).toLowerCase().includes(needle))
+          && (filter === 'all' || (filter === 'mine' && owner === 'MC') || (filter === 'bugs' && tag === 'Bug'));
+        card.hidden = !ok;
+        if (ok) shown++;
+      }
+      col.querySelector('h2 .badge').textContent = shown;
+    }
+  }
+  search.addEventListener('input', refresh);
+  filterBox.addEventListener('click', e => {
+    const b = e.target.closest('[data-filter]');
+    if (!b) return;
+    filter = b.dataset.filter;
+    filterBox.querySelectorAll('[data-filter]').forEach(x => x.removeAttribute('aria-current'));
+    b.setAttribute('aria-current', 'true');
+    filterBox.querySelector('summary').textContent = '\u{F0232} Filter' + (filter === 'all' ? '' : ': ' + b.textContent);
+    filterBox.open = false;
+    refresh();
+  });
+  document.addEventListener('click', e => { if (!filterBox.contains(e.target)) filterBox.open = false; });
+
+  // Drag and drop with the mouse. Touch screens and keyboards use the card menu below.
+  let dragged = null;
+  const mark = Object.assign(document.createElement('div'), { className: 'drop-mark' });
+  mark.setAttribute('aria-hidden', 'true');
+  const clearDrag = () => { dragged?.classList.remove('dragging'); mark.remove(); cols.forEach(c => c.classList.remove('over')); dragged = null; };
+  board.addEventListener('dragstart', e => {
+    const card = e.target.closest?.('.card');
+    if (!card) return;
+    dragged = card;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', titleOf(card));
+    requestAnimationFrame(() => card.classList.add('dragging'));
+  });
+  board.addEventListener('dragover', e => {
+    const col = dragged && e.target.closest?.('.col');
+    if (!col) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    cols.forEach(c => c.classList.toggle('over', c === col));
+    const before = [...stackOf(col).querySelectorAll('.card:not(.dragging):not([hidden])')]
+      .find(c => e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    stackOf(col).insertBefore(mark, before ?? null);
+  });
+  board.addEventListener('dragleave', e => {
+    if (dragged && !board.contains(e.relatedTarget)) { mark.remove(); cols.forEach(c => c.classList.remove('over')); }
+  });
+  board.addEventListener('drop', e => {
+    if (!dragged || !mark.parentNode) return;
+    e.preventDefault();
+    const card = dragged, stack = mark.parentNode;
+    stack.insertBefore(card, mark);
+    clearDrag();
+    refresh();
+    say(titleOf(card) + ' moved to ' + nameOf(stack.closest('.col')) + '.');
+  });
+  board.addEventListener('dragend', clearDrag);
+
+  // Card menu: one popover, placed under the button that opened it.
+  document.getElementById('card-moves').replaceChildren(...cols.map(c => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.move = nameOf(c); b.textContent = nameOf(c);
+    return b;
+  }));
+  const visibleSiblings = card => [...card.parentNode.querySelectorAll('.card:not([hidden])')];
+  let menuCard = null, menuBtn = null, wasOpen = false;
+  // A press on the button that opened the menu closes it (light dismiss); the click that follows must not open it again.
+  board.addEventListener('pointerdown', e => { wasOpen = e.target.closest('[aria-label="Card actions"]') === menuBtn && menu.matches(':popover-open'); }, true);
+  board.addEventListener('click', e => {
+    const btn = e.target.closest('[aria-label="Card actions"]');
+    if (!btn || wasOpen) { wasOpen = false; return; }
+    menuCard = btn.closest('.card'); menuBtn = btn;
+    const here = nameOf(menuCard.closest('.col')), sib = visibleSiblings(menuCard);
+    menu.querySelectorAll('[data-move]').forEach(b => { b.disabled = b.dataset.move === here; });
+    menu.querySelector('[data-act="up"]').disabled = sib[0] === menuCard;
+    menu.querySelector('[data-act="down"]').disabled = sib[sib.length - 1] === menuCard;
+    menu.showPopover();
+    btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    let top = r.bottom + 4;
+    if (top + m.height > innerHeight - 8) top = Math.max(8, r.top - m.height - 4);
+    const left = Math.min(Math.max(8, r.right - m.width), innerWidth - m.width - 8);
+    Object.assign(menu.style, { top: top + 'px', left: left + 'px' });
+    menu.querySelector('button:not(:disabled)')?.focus();
+  });
+  menu.addEventListener('toggle', e => { if (e.newState === 'closed') menuBtn?.setAttribute('aria-expanded', 'false'); });
+  addEventListener('resize', () => menu.matches(':popover-open') && menu.hidePopover());
+  addEventListener('scroll', () => menu.matches(':popover-open') && menu.hidePopover(), true);
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled || !menuCard) return;
+    const card = menuCard, from = card.closest('.col'), t = titleOf(card);
+    menu.hidePopover();
+    if (b.dataset.move) {
+      const to = cols.find(c => nameOf(c) === b.dataset.move);
+      stackOf(to).append(card);
+      say(t + ' moved to ' + nameOf(to) + '.');
+    } else if (b.dataset.act === 'up') {
+      const sib = visibleSiblings(card); sib[sib.indexOf(card) - 1].before(card);
+      say(t + ' moved up.');
+    } else if (b.dataset.act === 'down') {
+      const sib = visibleSiblings(card); sib[sib.indexOf(card) + 1].after(card);
+      say(t + ' moved down.');
+    } else if (b.dataset.act === 'delete') {
+      card.remove();
+      from.querySelector('header button').focus();
+      say(t + ' deleted from ' + nameOf(from) + '.');
+    }
+    refresh();
+  });
+
+  // New card: the dialog adds it to the chosen column.
+  const dlg = document.getElementById('new-card');
+  const colField = document.getElementById('k-col');
+  document.querySelectorAll('[commandfor="new-card"]').forEach(b => b.addEventListener('click', () => {
+    dlg.querySelector('form').reset();
+    dlg.returnValue = '';
+    const col = b.closest('.col');
+    colField.value = col ? nameOf(col) : 'Backlog';
+  }));
+  dlg.addEventListener('close', () => {
+    const title = document.getElementById('k-title').value.trim();
+    if (dlg.returnValue !== 'add' || !title) return;
+    const card = document.getElementById('card-tpl').content.firstElementChild.cloneNode(true);
+    card.querySelector('h3').textContent = title;
+    const due = document.getElementById('k-due').value;
+    const dueEl = card.querySelector('[data-due]');
+    if (due) dueEl.textContent = '\u{F0150} ' + new Date(due + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    else dueEl.remove();
+    const col = cols.find(c => nameOf(c) === colField.value);
+    stackOf(col).append(card);
+    refresh();
+    card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    say(title + ' added to ' + nameOf(col) + '.');
+  });
+  refresh();
 </script>
 </body>
 </html>

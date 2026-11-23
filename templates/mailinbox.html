@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-grid="on" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailInbox: Inbox</title>
+<meta name="description" content="A mail inbox built on desk.css, with Alpine.js for the behavior.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23107C41'/%3E%3Ctext x='16' y='22' font-family='Arial,sans-serif' font-size='17' font-weight='700' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<script>
+/* Before first paint: theme and design tokens from the saved settings. No event wiring here. */
+try {
+  var r = document.documentElement, t = localStorage.getItem('mailinbox.theme');
+  if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  r.setAttribute('data-theme', t);
+  var d = JSON.parse(localStorage.getItem('mailinbox.design') || '{}');
+  if (d.u) r.style.setProperty('--u', d.u + 'rem');
+  if (d.scale) r.style.setProperty('--ui-scale', d.scale);
+  if (d.density) r.style.setProperty('--density', d.density);
+  if (d.radius) r.style.setProperty('--radius-factor', d.radius);
+  if (d.fs) r.style.setProperty('--fs-base', d.fs + 'rem');
+  r.setAttribute('data-accent', d.accent || 'forestgreen');
+  if (d.paper !== false) r.setAttribute('data-paper', '');
+  r.setAttribute('data-grid', d.grid === false ? 'off' : 'on');
+  r.setAttribute('data-motion', d.motion === false ? 'off' : 'on');
+} catch (e) {}
+</script>
+<link rel="stylesheet" href="../dist/desk.min.css">
+<link rel="stylesheet" href="../dist/desk.icons.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js" integrity="sha384-9Ax3MmS9AClxJyd5/zafcXXjxmwFhZCdsT6HJoJjarvCaAkJlk5QDzjLJm+Wdx5F" crossorigin="anonymous"></script>
+<style>
+/* Page CSS. It sits outside every @layer, so it wins over desk.css without !important.
+   Only what desk does not ship: the app frame, the mail list, the reading pane. */
+:root {
+  --list-w: calc(var(--u) * 95);
+  --list-head-h: calc(var(--u) * 10.5);
+  --row-pad-y: calc(var(--u) * 2.5 * var(--density));
+}
+body { margin: 0; height: 100dvh; overflow: hidden; background: var(--bg-2); }
+html [x-cloak] { display: none; }
+input[type="search"]::-webkit-search-cancel-button { display: none; }
+.grow { flex: 1; min-width: 0; }
+.bare { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; border-radius: var(--r-sm); }
+.bare:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+
+/* frame */
+.app { height: 100dvh; display: grid; grid-template-rows: var(--h-topbar) 1fr; }
+.topbar { position: relative; z-index: 70; }
+.main { display: grid; grid-template-columns: var(--side) 1fr; min-height: 0; transition: grid-template-columns .32s var(--ease); }
+.main.closed { grid-template-columns: 0 1fr; }
+.side { grid-column: 1; grid-row: 1; overflow: hidden; min-width: 0; background: var(--bg-raised); border-inline-end: 1px solid var(--line); }
+.main.closed .side { border-inline-end-color: transparent; }
+.side-in { width: var(--side); height: 100%; display: flex; flex-direction: column; overflow-y: auto; }
+.content { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.scrim { display: none; position: fixed; inset: var(--h-topbar) 0 0 0; background: var(--backdrop); z-index: 55; }
+
+/* top bar */
+.brand { display: flex; align-items: center; gap: var(--s-2); margin-inline-end: var(--s-2); flex: none; }
+.logo { width: 24px; height: 24px; display: grid; place-items: center; background: var(--tb-fg); color: var(--tb-bg); border-radius: var(--r-sm); font-weight: var(--w-bold); line-height: 1; box-shadow: var(--shadow-sm); }
+.wordmark { font-size: 15px; font-weight: var(--w-bold); letter-spacing: .02em; }
+.beta { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; background: transparent; border: 1px solid var(--tb-line); padding: 2px 5px; border-radius: var(--r-sm); color: var(--tb-fg); }
+.tsearch { flex: 1; max-width: 560px; margin-inline: auto; position: relative; min-width: 0; }
+.tsearch input { width: 100%; height: calc(var(--u) * 8); padding: 0 32px; background: rgb(0 0 0 / .16); color: var(--tb-fg); border: 1px solid var(--tb-line); border-radius: var(--r); font-size: var(--fs-sm); box-shadow: none; }
+.tsearch input::placeholder { color: color-mix(in srgb, var(--tb-fg) 85%, transparent); opacity: 1; }
+.tsearch input:focus { outline: none; background: var(--bg); color: var(--fg); border-color: transparent; box-shadow: var(--shadow-md); }
+.tsearch .g { position: absolute; inset-inline-start: 9px; top: 50%; transform: translateY(-50%); color: var(--tb-muted); pointer-events: none; }
+.tsearch:focus-within .g { color: var(--fg-3); }
+.tsearch kbd { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); font-size: 10px; padding: 0 6px; background: transparent; color: var(--tb-muted); border-color: var(--tb-line); pointer-events: none; }
+.tsearch:focus-within kbd { display: none; }
+.tsearch .bare { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; color: var(--tb-muted); }
+.tsearch .bare:hover { background: var(--tb-hover); }
+.tsearch:focus-within .bare { color: var(--fg-3); }
+.tb-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.topbar details.dropdown.plain > summary { width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); padding: 0; display: grid; place-items: center; border-color: transparent; position: relative; }
+.topbar details.dropdown.plain > summary::after { content: none; }
+.topbar details.dropdown.plain > summary.avbtn { width: 28px; height: 28px; background: var(--tb-fg); color: var(--tb-bg); font-weight: var(--w-bold); font-size: var(--fs-sm); border-color: rgb(0 0 0 / .14); }
+.pip { position: absolute; top: 6px; inset-inline-end: 6px; width: 8px; height: 8px; border-radius: 50%; background: #f5b840; border: 2px solid var(--tb-bg); }
+.menu { width: 236px; }
+.menu.notif { width: 324px; }
+.menu-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-3); border-bottom: 1px solid var(--line-subtle); }
+.menu-head b { display: block; font-size: var(--fs-sm); }
+.menu-head span { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+.notif-list { max-height: 320px; overflow-y: auto; }
+.notif-item { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; border-bottom: 1px solid var(--line-subtle); cursor: pointer; color: var(--fg-2); font-size: var(--fs-sm); line-height: 1.4; }
+.notif-item:last-child { border-bottom: 0; }
+.notif-item:hover { background: var(--bg-2); }
+.notif-item:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.tile { width: 30px; height: 30px; border-radius: var(--r); display: grid; place-items: center; flex: none; background: var(--tone-bg); color: var(--tone); }
+.notif-item time { display: block; margin-top: 3px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+.unread-sq { width: 6px; height: 6px; border-radius: 1px; background: var(--accent); flex: none; margin-top: 6px; }
+
+/* sidebar */
+.compose { padding: var(--s-3) var(--s-3) var(--s-2); }
+.compose button { height: calc(var(--u) * 9); justify-content: flex-start; padding-inline: 14px; font-weight: var(--w-bold); }
+.side nav.vertical { padding: var(--s-1) var(--s-2); }
+.side nav.vertical a .count { margin-inline-start: auto; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); background: var(--bg-2); padding: 1px 6px; border-radius: 999px; line-height: 1.4; }
+.side nav.vertical a .count.hot { background: var(--accent-fill); color: var(--accent-on); }
+.side nav.vertical a[aria-current] .count:not(.hot) { background: var(--bg); color: var(--accent-ink); }
+.scale { margin: var(--s-2); }
+.scale header .link { font-size: var(--fs-xs); }
+.scale h3 { display: flex; align-items: center; gap: 6px; }
+.scale h3 span { color: var(--accent-ink); }
+.srow { margin-bottom: var(--s-2); }
+.srow label, .srow .slab { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 2px; font-size: var(--fs-xs); font-weight: var(--w-normal); color: var(--fg-2); }
+.srow .val { font-family: var(--font-mono); color: var(--accent-ink); font-weight: var(--w-medium); }
+.scale .group { width: 100%; }
+.scale .group > button { flex: 1; justify-content: center; padding-inline: 4px; }
+.scale select { height: var(--h-control-sm); padding-block: 0; font-size: var(--fs-sm); }
+.scale .checks { display: flex; flex-direction: column; gap: 6px; margin-top: var(--s-2); }
+.scale .checks label { margin: 0; font-size: var(--fs-sm); }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; justify-items: center; }
+.sw { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+      background: light-dark(var(--l), var(--d)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+.sw:hover { transform: scale(1.08); }
+.sw[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 0 0 2px var(--bg-raised), 0 0 0 4px var(--fg); }
+.sw[aria-pressed="true"]::after { content: ""; width: 10px; height: 5px; margin-top: -2px; border-left: 2px solid light-dark(var(--ol), var(--od)); border-bottom: 2px solid light-dark(var(--ol), var(--od)); transform: rotate(-45deg); }
+.sw:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 5px; }
+.readout { margin: var(--s-2) 0 0; padding: 6px 8px; background: var(--bg-2); border: 1px solid var(--line-subtle); border-radius: var(--r); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); line-height: 1.4; }
+.readout b { color: var(--accent-ink); font-weight: var(--w-medium); }
+.side-foot { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg-2); }
+.side-foot .conn { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--fg-2); }
+.side-foot .sync { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); margin-top: 2px; }
+.side-foot .store { margin-top: 10px; font-size: var(--fs-xs); color: var(--fg-3); }
+.side-foot .store div { display: flex; justify-content: space-between; font-family: var(--font-mono); margin-bottom: 4px; }
+.side-foot progress { width: 100%; height: 6px; }
+
+/* toolbar */
+.toolbar { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); background: var(--bg-raised); border-bottom: 1px solid var(--line); min-height: calc(var(--u) * 12); }
+.sep { width: 1px; height: 22px; background: var(--line); flex: none; }
+.selchip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-bg); color: var(--accent-ink); font-family: var(--font-mono); font-size: var(--fs-xs); padding: 3px 6px 3px 9px; border-radius: 999px; white-space: nowrap; }
+.selchip .bare { width: 16px; height: 16px; border-radius: 50%; font-size: 10px; }
+.selchip .bare:hover { background: var(--accent-fill); color: var(--accent-on); }
+.filter { position: relative; width: 240px; min-width: 0; }
+.filter input { width: 100%; height: var(--h-control); padding: 0 28px 0 30px; font-size: var(--fs-sm); }
+.filter .g { position: absolute; inset-inline-start: 9px; top: 50%; transform: translateY(-50%); color: var(--fg-3); pointer-events: none; }
+.filter .bare { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; color: var(--fg-3); }
+.filter .bare:hover { background: var(--bg-2); color: var(--fg); }
+
+/* panes and list. The list is a size container, so rows follow the dragged width. */
+.panes { display: flex; flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+.panes.horizontal { flex-direction: column; }
+.listpane { width: var(--list-w); min-width: 200px; max-width: 75%; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); container: listpane / inline-size; }
+.panes.horizontal .listpane { width: auto; max-width: none; min-width: 0; height: var(--list-w); min-height: 120px; max-height: 75%; }
+.lscroll { flex: 1; overflow-y: auto; min-height: 0; }
+.lhead { position: sticky; top: 0; z-index: 4; height: var(--list-head-h); display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ltitle { margin: 0; line-height: 1.3; letter-spacing: 0; text-transform: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcount { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); background: var(--bg-2); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+.lhead .bare { width: 26px; height: 26px; color: var(--fg-3); }
+.lhead .bare:hover { background: var(--bg-2); color: var(--accent-ink); }
+.listpane .tabs { position: sticky; top: var(--list-head-h); z-index: 3; background: var(--bg); margin: 0; }
+.listpane .tabs > button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 6px; }
+.listpane .empty { margin: var(--s-4); display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+.listpane .empty p { margin: 0; }
+.mail { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: var(--row-pad-y) 10px var(--row-pad-y) 8px; border-inline-start: 3px solid transparent; border-bottom: 1px solid var(--line-subtle); background: var(--bg); cursor: pointer; transition: background .12s ease; animation: rowin .28s ease both; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes rowin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.mail:hover { background: var(--bg-raised); }
+.mail.sel { border-inline-start-color: var(--accent); background: var(--accent-bg); }
+.mail > .chk { padding-top: 2px; }
+.m-main { all: unset; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.m-main:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.m-top, .m-bot { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.m-bot { gap: 8px; }
+.m-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--fg-2); }
+.m-time { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); flex: none; }
+.m-subj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--fg-2); }
+.mail.unread .m-from, .mail.unread .m-subj { color: var(--fg); font-weight: var(--w-bold); }
+.m-prev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--fg-3); }
+.m-bot .badge { flex: none; }
+.m-bot .clip { font-size: 12px; color: var(--fg-3); flex: none; }
+.u-dot { width: 6px; height: 6px; border-radius: 1px; background: var(--accent); flex: none; }
+.m-acts { display: flex; gap: 2px; align-items: flex-start; }
+.rb { width: 26px; height: 26px; color: var(--fg-3); transition: background .12s ease, color .12s ease, opacity .12s ease; }
+.rb:hover { background: var(--bg-2); color: var(--fg); }
+.rb.danger:hover { background: var(--danger-bg); color: var(--danger); }
+.rb.hov { opacity: 0; }
+.mail:hover .rb.hov, .mail:focus-within .rb.hov { opacity: 1; }
+.rb.on { opacity: 1; color: var(--warn); }
+@media (hover: none) { .rb.hov { opacity: 1; } }
+
+/* divider */
+.divider { flex: 0 0 6px; background: var(--bg-2); position: relative; cursor: col-resize; touch-action: none; border-inline: 1px solid var(--line-subtle); z-index: 2; transition: background .12s ease; }
+.panes.horizontal .divider { cursor: row-resize; border-inline: 0; border-block: 1px solid var(--line-subtle); }
+.divider::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 2px; height: 28px; border-radius: 2px; background: var(--line-2); transition: background .12s ease; }
+.panes.horizontal .divider::after { width: 28px; height: 2px; }
+.divider:hover, .divider:focus-visible { background: var(--accent-bg); }
+.divider:hover::after, .divider:focus-visible::after { background: var(--accent); }
+.divider:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+body.is-resizing { user-select: none; -webkit-user-select: none; }
+body.resize-col { cursor: col-resize; }
+body.resize-row { cursor: row-resize; }
+body.is-resizing .panes > *:not(.divider) { pointer-events: none; }
+
+/* reading pane */
+.detail { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--bg); position: relative; }
+.d-empty { min-height: 100%; display: grid; place-items: center; padding: var(--s-6); background-image: linear-gradient(var(--line-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--line-subtle) 1px, transparent 1px); background-size: 26px 26px; }
+.d-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 320px; background: var(--bg); padding: var(--s-5); border: 1px solid var(--line-subtle); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
+.d-card h3 { margin: 0; font-size: var(--fs-lg); }
+.d-card p { margin: 0; font-size: var(--fs-sm); color: var(--fg-3); }
+.hero { width: 64px; height: 64px; border: 2px solid var(--accent); border-radius: var(--r-sm); display: grid; place-items: center; font-size: 28px; color: var(--accent-ink); position: relative; background: var(--bg); }
+.hero::after { content: ""; position: absolute; right: -5px; bottom: -5px; width: 8px; height: 8px; background: var(--accent); border: 1px solid var(--bg); }
+.hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; font-size: var(--fs-xs); color: var(--fg-3); }
+.hints span { display: inline-flex; align-items: center; gap: 4px; }
+.fade-in-active { transition: opacity .18s ease, transform .18s ease; }
+.fade-in-from { opacity: 0; transform: translateY(6px); }
+.d-head { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 14px 20px; display: flex; flex-direction: column; gap: 10px; }
+.d-top { display: flex; gap: 10px; align-items: flex-start; }
+.d-top h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-xl); line-height: var(--lh-tight); }
+.d-chips { display: flex; gap: 6px; flex: none; margin-top: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.d-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.av { width: 36px; height: 36px; border-radius: var(--r); display: grid; place-items: center; font-weight: var(--w-bold); flex: none; background: var(--tone-bg); color: var(--tone); }
+.who { min-width: 0; flex: 1; }
+.who b { display: block; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { display: block; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-time { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); white-space: nowrap; }
+.d-acts { display: flex; gap: 6px; align-items: center; margin-inline-start: auto; flex: none; }
+.back { display: none; }
+.d-body { padding: 20px 24px 28px; max-width: 72ch; min-width: 0; }
+.mail-body { line-height: 1.65; color: var(--fg); }
+.mail-body p { margin: 0 0 12px; }
+.mail-body ul { margin: 0 0 12px; padding-inline-start: 20px; }
+.mail-body li { margin-bottom: 4px; }
+.mail-body .mono { font-size: var(--fs-sm); background: var(--bg-2); border: 1px solid var(--line-subtle); border-radius: var(--r-sm); padding: 1px 5px; }
+.mail-body table { max-width: 540px; margin: 14px 0; border: 1px solid var(--line); font-size: var(--fs-sm); }
+.mail-body th { background: var(--accent-bg); color: var(--accent-ink); }
+.mail-body td.neg { color: var(--danger); }
+.mail-body td.pos { color: var(--ok); }
+.mail-body blockquote { margin: 12px 0; }
+.mail-body .amount { font-family: var(--font-mono); font-size: var(--fs-2xl); font-weight: var(--w-medium); letter-spacing: -.01em; }
+.mail-body .amount-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mail-body .fine { font-size: var(--fs-xs); color: var(--fg-3); }
+.mail-body .signature { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line-subtle); font-size: var(--fs-sm); color: var(--fg-2); }
+.mail-body .sig-name { font-weight: var(--w-bold); color: var(--fg); }
+.mail-body .sig-role { font-size: var(--fs-xs); color: var(--fg-3); }
+.mail-body .sig-contact { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); margin-top: 4px; }
+.atts { margin-top: 20px; }
+.lab { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--fg-3); }
+.atts .lab { margin-bottom: 8px; }
+.att-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.att { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; background: var(--bg); min-width: 220px; max-width: 300px; transition: border-color .12s ease, box-shadow .12s ease; }
+.att:hover { border-color: var(--line-2); box-shadow: var(--shadow-sm); }
+.att-ico { width: 34px; height: 34px; border-radius: var(--r); display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; font-weight: var(--w-medium); flex: none; background: var(--tone-bg); color: var(--tone); }
+.att-info { min-width: 0; flex: 1; }
+.att-info b { display: block; font-size: var(--fs-sm); font-weight: var(--w-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-info span { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+.reply { margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); overflow: hidden; transition: border-color .12s ease, box-shadow .12s ease; }
+.reply:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.reply-head { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line-subtle); font-family: var(--font-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--fg-3); }
+.reply textarea { display: block; width: 100%; min-height: 84px; border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: vertical; outline: none; }
+.reply textarea:focus { box-shadow: none; }
+.reply-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line-subtle); background: var(--bg-raised); }
+.reply-foot .hint { flex: 1; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+
+/* dialogs and toasts */
+dialog { max-height: min(86vh, 760px); }
+dialog.dlg-sm { width: min(26rem, calc(100vw - 2rem)); }
+dialog.dlg-md { width: min(35rem, calc(100vw - 2rem)); }
+dialog.dlg-lg { width: min(57.5rem, calc(100vw - 2rem)); }
+dialog header > div:first-child { flex: 1; min-width: 0; }
+dialog header .sub { font-size: var(--fs-xs); font-weight: var(--w-normal); color: var(--fg-3); }
+dialog .foot-note { margin-inline-end: auto; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+.toasts[popover] { inset: auto; inset-inline-start: var(--s-4); bottom: var(--s-4); margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; color: inherit; }
+.toasts .toast { align-items: flex-start; }
+.t-out-active { transition: opacity .15s ease, transform .15s ease; }
+.t-out-to { opacity: 0; transform: translateY(6px); }
+.demo { margin-bottom: var(--s-5); }
+.demo > .lab { gap: 8px; margin-bottom: 10px; }
+.demo > .lab::after { content: ""; flex: 1; height: 1px; background: var(--line-subtle); }
+.fx { font-family: var(--font-mono); color: var(--accent-ink); font-style: italic; text-transform: none; }
+.listgroup { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--bg); }
+.listgroup button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-bottom: 1px solid var(--line-subtle); font-size: var(--fs-sm); color: var(--fg-2); cursor: pointer; }
+.listgroup button:last-child { border-bottom: 0; }
+.listgroup button:hover { background: var(--bg-2); color: var(--fg); }
+.listgroup button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.listgroup button[aria-selected="true"] { background: var(--accent-bg); color: var(--accent-ink); font-weight: var(--w-medium); box-shadow: inset 3px 0 0 var(--accent); }
+.listgroup .chev { margin-inline-start: auto; }
+.acct { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.acct .av { width: 44px; height: 44px; font-size: var(--fs-lg); }
+.acct b { display: block; font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.acct span { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-3); }
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: var(--fs-sm); font-weight: var(--w-medium); color: var(--fg-2); }
+.acct-row progress { width: 100%; }
+
+/* responsive */
+@media (max-width: 1024px) {
+  .main, .main.closed { grid-template-columns: 1fr; }
+  .content { grid-column: 1; }
+  .side { position: fixed; top: var(--h-topbar); bottom: 0; inset-inline-start: 0; width: var(--side); z-index: 60; transform: translateX(-102%); transition: transform .32s var(--ease), box-shadow .32s var(--ease); }
+  .main.open .side { transform: translateX(0); box-shadow: var(--shadow-lg); }
+  .scrim { display: block; }
+}
+@media (max-width: 900px) {
+  .comp-label { display: none; }
+}
+@media (max-width: 768px) {
+  .tsearch, .view-switch, .divider { display: none; }
+  .listpane, .panes.horizontal .listpane { width: 100%; height: 100%; max-width: none; max-height: none; min-width: 0; min-height: 0; flex: 1 1 auto; }
+  .detail { position: absolute; inset: 0; z-index: 5; transform: translateX(100%); visibility: hidden; box-shadow: var(--shadow-lg); transition: transform .32s var(--ease), visibility 0s linear .32s; }
+  .panes.detail-open .detail { transform: translateX(0); visibility: visible; transition: transform .32s var(--ease); }
+  .back { display: inline-flex; }
+  .d-head { padding: 12px 14px; }
+  .d-time, .wordmark { display: none; }
+}
+@media (max-width: 480px) {
+  .m-acts { display: none; }
+  .mail { grid-template-columns: 26px 1fr; }
+  .listpane .tabs > button > span:first-child { display: none; }
+  .d-body { padding: 14px 14px 20px; }
+  .d-top h2 { font-size: var(--fs-lg); }
+  .d-acts .btn-label { display: none; }
+  .reply-foot .hint { display: none; }
+  .filter { flex: 1; width: auto; }
+  .beta { display: none; }
+  .toolbar > .grow { display: none; }
+  .toolbar { gap: 6px; padding: 8px; }
+  .att { min-width: 0; width: 100%; max-width: none; }
+  .mail-body table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+@container listpane (max-width: 360px) {
+  .rb.act { display: none; }
+  .m-prev { display: none; }
+}
+@container listpane (max-width: 280px) {
+  .m-acts { display: none; }
+  .mail { grid-template-columns: 26px 1fr; }
+  .m-time { display: none; }
+}
+[data-grid="off"] .d-empty { background-image: none; }
+[data-motion="off"] { --dur: 0s; }
+[data-motion="off"] .mail { animation: none; }
+[data-motion="off"] :is(.detail, .side, .main, .scrim, .fade-in-active, .t-out-active) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mail { animation: none; }
+  :is(.detail, .side, .main, .scrim) { transition: none; }
+}
+</style>
+</head>
+<body x-data="app()" x-init="init()" @keydown.window="handleKey($event)" @resize.window="handleResize()"
+      x-effect="document.title = 'MailInbox (' + folderCount('inbox') + '): Inbox'">
+<noscript><p>This page needs JavaScript (Alpine.js) to run.</p></noscript>
+
+<div class="app">
+  <header class="topbar">
+    <button class="icon ghost" @click="sidebarOpen = !sidebarOpen" aria-label="Toggle sidebar" :aria-expanded="sidebarOpen">&#xF035C;</button>
+    <span class="brand"><span class="logo" aria-hidden="true">M</span><span class="wordmark">MailInbox</span><span class="beta">beta</span></span>
+    <div class="tsearch" role="search" aria-label="Search all mail">
+      <span class="g" aria-hidden="true">&#xF0349;</span>
+      <input type="search" x-ref="globalSearch" x-model="search" placeholder="Search all mail" aria-label="Search all mail">
+      <kbd x-show="!search">/</kbd>
+      <button type="button" class="bare" x-show="search" x-cloak @click="search = ''; $refs.globalSearch.focus()" aria-label="Clear search">&#xF0156;</button>
+    </div>
+    <div class="tb-right">
+      <button class="icon ghost" aria-label="Switch theme" @click="theme = theme === 'dark' ? 'light' : 'dark'" :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" :title="theme === 'dark' ? 'Light theme' : 'Dark theme'" x-text="theme === 'dark' ? I.sun : I.moon">&#xF0594;</button>
+      <details class="dropdown plain end" @click.outside="$el.removeAttribute('open')" @keydown.escape="$el.removeAttribute('open')">
+        <summary aria-label="Notifications" title="Notifications">&#xF009A;<span class="pip" x-show="unreadNotifs > 0" x-cloak></span></summary>
+        <div class="menu notif">
+          <div class="menu-head"><b>Notifications</b><button class="ghost sm" @click="markAllRead()" :disabled="unreadNotifs === 0">Mark all read</button></div>
+          <div class="notif-list">
+            <template x-for="n in notifs" :key="n.id">
+              <button type="button" class="notif-item" @click="openNotif(n, $el)">
+                <span class="tile" :class="n.tone" aria-hidden="true" x-text="n.icon"></span>
+                <span class="grow"><span x-text="n.text">Notification</span><time x-text="n.time"></time></span>
+                <span class="unread-sq" x-show="n.unread" role="img" aria-label="Unread"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </details>
+      <button class="outline sm" @click="openComponents()" title="Components library" aria-label="Open components library">&#xF0570;<span class="comp-label"> Components</span></button>
+      <details class="dropdown plain end" @click.outside="$el.removeAttribute('open')" @keydown.escape="$el.removeAttribute('open')">
+        <summary class="avbtn" aria-label="Account menu">A</summary>
+        <div class="menu">
+          <div class="menu-head"><div><b>Alex Morgan</b><span>alex@example.org</span></div></div>
+          <ul>
+            <li><button type="button" @click="closeMenu($el); showAccount = true">&#xF0004; Profile</button></li>
+            <li><button type="button" @click="closeMenu($el); openComponents()">&#xF0570; Components</button></li>
+            <li><hr></li>
+            <li><button type="button" class="text-danger" @click="closeMenu($el); signOut()">&#xF0343; Sign out</button></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <div class="main" :class="sidebarOpen ? 'open' : 'closed'">
+    <aside class="side" aria-label="Folders, labels and design scale" :inert="!sidebarOpen">
+      <div class="side-in">
+        <div class="compose"><button class="primary block" @click="openCompose()">&#xF03EB; Compose</button></div>
+        <nav class="vertical" aria-label="Mail">
+          <h6>Folders</h6>
+          <ul>
+            <template x-for="f in folders" :key="f.id">
+              <li><a :href="'#' + f.id" @click.prevent="selectFolder(f.id)" :aria-current="activeFolder === f.id && !activeLabel && !searchActive ? 'page' : null">
+                <span aria-hidden="true" x-text="f.icon"></span><span x-text="f.name"></span>
+                <span class="count" :class="{hot: f.id === 'inbox' && folderCount(f.id) > 0}" x-show="folderCount(f.id) > 0" x-text="folderCount(f.id)"></span>
+              </a></li>
+            </template>
+          </ul>
+          <h6>Labels</h6>
+          <ul>
+            <template x-for="l in labels" :key="l.id">
+              <li><a :href="'#label-' + l.id" @click.prevent="selectLabel(l.id)" :aria-current="activeLabel === l.id ? 'page' : null">
+                <span class="dot" :class="tagTone(l.id)" aria-hidden="true"></span><span x-text="l.name"></span>
+                <span class="count" x-show="labelCount(l.id) > 0" x-text="labelCount(l.id)"></span>
+              </a></li>
+            </template>
+          </ul>
+        </nav>
+
+        <section class="card scale" aria-label="Design scale controls">
+          <header><h3><span aria-hidden="true">&#xF0493;</span> Design</h3><button class="link sm" @click="resetDesign()">Reset</button></header>
+          <div class="srow">
+            <label for="ds-u"><span>Base unit</span><span class="val" x-text="fmtPx(uPx)"></span></label>
+            <input id="ds-u" type="range" min="0.1875" max="0.375" step="0.015625" x-model.number="design.u">
+          </div>
+          <div class="srow">
+            <label for="ds-scale"><span>UI scale</span><span class="val" x-text="Math.round(design.scale * 100) + '%'"></span></label>
+            <input id="ds-scale" type="range" min="0.85" max="1.3" step="0.05" x-model.number="design.scale">
+          </div>
+          <div class="srow">
+            <label for="ds-fs"><span>Type base</span></label>
+            <select id="ds-fs" x-model.number="design.fs">
+              <option value="0.875">14px, compact</option>
+              <option value="1">16px, standard</option>
+              <option value="1.125">18px, roomy</option>
+            </select>
+          </div>
+          <div class="srow">
+            <span class="slab">Density</span>
+            <div class="group" role="group" aria-label="Row density">
+              <button class="sm" :aria-pressed="design.density === 1.25" @click="design.density = 1.25">Comfort</button>
+              <button class="sm" :aria-pressed="design.density === 1" @click="design.density = 1">Compact</button>
+            </div>
+          </div>
+          <div class="srow">
+            <span class="slab" id="ds-accent-l"><span>Accent</span><span class="val" x-text="accentName"></span></span>
+            <div class="swatches" role="group" aria-labelledby="ds-accent-l">
+              <template x-for="a in accents" :key="a.id">
+                <button type="button" class="sw" :aria-pressed="design.accent === a.id" :title="a.name"
+                        :style="'--l:' + a.l + ';--d:' + a.d + ';--ol:' + a.ol + ';--od:' + a.od" @click="design.accent = a.id"><span class="sr-only" x-text="a.name">Accent</span></button>
+              </template>
+            </div>
+          </div>
+          <div class="srow">
+            <span class="slab">Corners</span>
+            <div class="group" role="group" aria-label="Corner radius">
+              <button class="sm" :aria-pressed="design.radius === 0.5" @click="design.radius = 0.5">Sharp</button>
+              <button class="sm" :aria-pressed="design.radius === 1" @click="design.radius = 1">Std</button>
+              <button class="sm" :aria-pressed="design.radius === 1.5" @click="design.radius = 1.5">Soft</button>
+            </div>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" x-model="design.paper"> Paper look</label>
+            <label><input type="checkbox" x-model="design.grid"> Cell grid</label>
+            <label><input type="checkbox" x-model="design.motion"> Motion</label>
+          </div>
+          <p class="readout">u=<b x-text="fmtPx(uPx)"></b> · root=<b x-text="fmtPx(rootPx)"></b><br>s-4=<b x-text="fmtPx(uPx * 4)"></b> · topbar=<b x-text="fmtPx(uPx * 12)"></b></p>
+        </section>
+
+        <div class="side-foot">
+          <div class="conn"><span class="dot ok pulse" aria-hidden="true"></span>Connected · IMAP</div>
+          <div class="sync">synced <span x-text="lastSync"></span></div>
+          <div class="store">
+            <div><span>Storage</span><span>28%</span></div>
+            <progress value="28" max="100" aria-label="Storage used"></progress>
+            <div>4.2 GB of 15 GB used</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="scrim" x-show="sidebarOpen" x-cloak x-transition.opacity @click="sidebarOpen = false" aria-hidden="true"></div>
+
+    <main class="content">
+      <h1 class="sr-only">Inbox</h1>
+      <div class="toolbar">
+        <button class="icon ghost" @click="refresh()" :disabled="refreshing" aria-label="Refresh inbox" title="Refresh"><span :class="{spin: refreshing}">&#xF0450;</span></button>
+        <button class="icon ghost" aria-label="Archive selected" @click="bulkArchive()" :disabled="checked.length === 0" :aria-label="'Archive ' + checked.length + ' selected'" :title="checked.length ? 'Archive selected' : 'Select messages to archive'">&#xF003C;</button>
+        <button class="icon ghost danger" aria-label="Delete selected" @click="bulkDelete()" :disabled="checked.length === 0" :aria-label="'Delete ' + checked.length + ' selected'" :title="checked.length ? 'Delete selected' : 'Select messages to delete'">&#xF01B4;</button>
+        <span class="selchip" x-show="checked.length > 0" x-cloak><span x-text="checked.length + ' selected'"></span><button type="button" class="bare" @click="checked = []" aria-label="Clear selection">&#xF0156;</button></span>
+        <div class="sep"></div>
+        <div class="filter" role="search" aria-label="Filter this folder">
+          <span class="g" aria-hidden="true">&#xF0349;</span>
+          <input type="search" x-ref="filterInput" x-model="filter" placeholder="Filter this folder…" aria-label="Filter this folder">
+          <button type="button" class="bare" x-show="filter" x-cloak @click="filter = ''" aria-label="Clear filter">&#xF0156;</button>
+        </div>
+        <div class="grow"></div>
+        <div class="group view-switch" role="group" aria-label="Pane layout">
+          <button class="icon" :aria-pressed="view === 'vertical'" @click="view = 'vertical'" title="Side-by-side panes" aria-label="Vertical split">&#xF056D;</button>
+          <button class="icon" :aria-pressed="view === 'horizontal'" @click="view = 'horizontal'" title="Stacked panes" aria-label="Horizontal split">&#xF0279;</button>
+        </div>
+      </div>
+
+      <div class="panes" id="panes" :class="{horizontal: view === 'horizontal', 'detail-open': selectedId !== null}">
+        <div class="listpane" id="listPane">
+          <div class="lscroll">
+            <div class="lhead">
+              <input type="checkbox" :checked="allChecked" x-effect="$el.indeterminate = checked.length > 0 && !allChecked" @change="toggleAll($event.target.checked)" aria-label="Select all visible messages">
+              <h2 class="ltitle"><span class="dot" x-show="activeLabel" :class="tagTone(activeLabel)" aria-hidden="true"></span><span x-text="listTitle"></span></h2>
+              <span class="lcount" x-text="filteredMails.length + (filteredMails.length === 1 ? ' msg' : ' msgs')"></span>
+              <button type="button" class="bare" aria-label="Sort messages" @click="cycleSort()" :title="'Sort: ' + sortLabel" :aria-label="'Sort messages, currently ' + sortLabel">&#xF04BA;</button>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Message categories" x-show="!searchActive && !activeLabel">
+              <template x-for="t in tabs" :key="t.id">
+                <button role="tab" :class="{active: activeTab === t.id}" :aria-selected="activeTab === t.id" @click="setTab(t.id)">
+                  <span aria-hidden="true" x-text="t.icon"></span><span x-text="t.name">Tab</span>
+                  <span class="badge" x-show="tabCount(t.id) > 0" x-text="tabCount(t.id)"></span>
+                </button>
+              </template>
+            </div>
+            <div role="list" aria-label="Messages">
+              <template x-for="(m, index) in filteredMails" :key="m.id">
+                <div class="mail" role="listitem" :class="{unread: m.unread, sel: selectedId === m.id}" :data-mid="m.id" :style="'--i:' + Math.min(index, 10)" @click="openMail(m)">
+                  <div class="chk"><input type="checkbox" :value="m.id" x-model.number="checked" @click.stop aria-label="Select message" :aria-label="'Select: ' + m.subject"></div>
+                  <button type="button" class="m-main" :aria-current="selectedId === m.id ? 'true' : null">
+                    <span class="m-top"><span class="u-dot" x-show="m.unread" aria-hidden="true"></span><span class="sr-only" x-show="m.unread">Unread: </span><span class="m-from" x-text="m.from.name"></span><span class="m-time" x-text="m.time"></span></span>
+                    <span class="m-subj" x-text="m.subject"></span>
+                    <span class="m-bot"><span class="badge" :class="tagTone(m.tag)" x-text="tagName(m.tag)"></span><span class="clip" x-show="m.attachments.length > 0" role="img" aria-label="Has attachments">&#xF03E2;</span><span class="m-prev" x-text="m.preview"></span></span>
+                  </button>
+                  <div class="m-acts">
+                    <button type="button" class="bare rb hov" :class="{on: m.starred}" @click.stop="toggleStar(m)" :aria-pressed="m.starred" aria-label="Star message" :aria-label="m.starred ? 'Remove star' : 'Star message'" :title="m.starred ? 'Unstar' : 'Star'" x-text="m.starred ? I.star : I.starO"></button>
+                    <template x-if="m.folder !== 'trash'"><button type="button" class="bare rb hov act" @click.stop="archiveMail(m)" aria-label="Archive message" title="Archive">&#xF003C;</button></template>
+                    <template x-if="m.folder === 'trash'"><button type="button" class="bare rb hov act" @click.stop="restoreMail(m)" aria-label="Restore to inbox" title="Restore">&#xF0687;</button></template>
+                    <button type="button" class="bare rb hov act danger" @click.stop="deleteMail(m)" aria-label="Delete message" title="Delete">&#xF01B4;</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <template x-if="filteredMails.length === 0">
+              <div class="empty">
+                <span aria-hidden="true">&#xF0687;</span>
+                <p><strong x-text="emptyTitle"></strong><br><span x-text="emptySub"></span></p>
+                <button class="sm" x-show="searchActive" @click="search = ''">Clear search</button>
+                <button class="sm" x-show="!searchActive && filter" @click="filter = ''">Clear filter</button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="divider" id="divider" role="separator" tabindex="0" :aria-orientation="view === 'vertical' ? 'vertical' : 'horizontal'" aria-label="Resize list pane" aria-valuemin="200" aria-valuenow="380" title="Drag to resize · double-click to reset"
+             @keydown.arrow-left.prevent="view === 'vertical' && nudgeList(-16)" @keydown.arrow-right.prevent="view === 'vertical' && nudgeList(16)"
+             @keydown.arrow-up.prevent="view === 'horizontal' && nudgeList(-16)" @keydown.arrow-down.prevent="view === 'horizontal' && nudgeList(16)" @keydown.home.prevent="resetListSize()"></div>
+
+        <div class="detail" id="detailPane" x-ref="detailPane">
+          <template x-if="!selectedMail">
+            <div class="d-empty">
+              <div class="d-card">
+                <div class="hero" aria-hidden="true">&#xF01EE;</div>
+                <h3>Select a message</h3>
+                <p>Choose a conversation from the list, like selecting a cell, but with better prose.</p>
+                <div class="hints"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>/</kbd> search</span><span><kbd>esc</kbd> close</span></div>
+              </div>
+            </div>
+          </template>
+          <template x-for="m in selectedMailArr" :key="m.id">
+            <div x-transition:enter="fade-in-active" x-transition:enter-start="fade-in-from">
+              <div class="d-head">
+                <div class="d-top">
+                  <button class="icon ghost back" @click="selectedId = null" aria-label="Back to message list">&#xF004D;</button>
+                  <h2 x-text="m.subject"></h2>
+                  <div class="d-chips">
+                    <span class="badge warn" x-show="m.folder === 'drafts'">Draft</span>
+                    <span class="badge info" x-show="m.folder === 'scheduled'">Scheduled</span>
+                    <span class="badge danger" x-show="m.folder === 'trash'">Trash</span>
+                    <span class="badge" :class="tagTone(m.tag)" x-text="tagName(m.tag)"></span>
+                  </div>
+                </div>
+                <div class="d-meta">
+                  <div class="av" :class="tagTone(m.tag)" aria-hidden="true" x-text="m.from.name.charAt(0)"></div>
+                  <div class="who"><b x-text="m.from.name"></b><span x-text="m.from.email + (m.to ? ' → ' + m.to : '')"></span></div>
+                  <span class="d-time" x-text="m.time"></span>
+                  <div class="d-acts">
+                    <template x-if="m.folder === 'drafts'"><button class="primary sm" @click="editDraft(m)">&#xF03EB; <span class="btn-label">Edit draft</span></button></template>
+                    <template x-if="m.folder !== 'drafts' && m.folder !== 'trash'"><button class="primary sm" @click="focusReply()" aria-label="Reply">&#xF054C; <span class="btn-label">Reply</span></button></template>
+                    <template x-if="m.folder === 'trash'"><button class="sm" @click="restoreMail(m)">&#xF0687; <span class="btn-label">Restore</span></button></template>
+                    <button class="icon ghost" x-show="m.folder !== 'trash' && m.folder !== 'archive'" @click="archiveMail(m)" aria-label="Archive message" title="Archive">&#xF003C;</button>
+                    <button class="icon ghost danger" @click="deleteMail(m)" :aria-label="m.folder === 'trash' ? 'Delete permanently' : 'Delete message'" title="Delete">&#xF01B4;</button>
+                  </div>
+                </div>
+              </div>
+              <div class="d-body">
+                <div class="mail-body" x-html="m.body"></div>
+                <div class="atts" x-show="m.attachments.length > 0">
+                  <div class="lab"><span aria-hidden="true">&#xF03E2;</span><span x-text="'Attachments · ' + m.attachments.length"></span></div>
+                  <div class="att-grid">
+                    <template x-for="a in m.attachments" :key="a.name">
+                      <div class="att">
+                        <span class="att-ico" :class="fileTone(a.kind)" aria-hidden="true" x-text="a.kind.toUpperCase()"></span>
+                        <span class="att-info"><b x-text="a.name"></b><span x-text="a.size"></span></span>
+                        <button class="icon ghost sm" @click="downloadAtt(a)" :aria-label="'Download ' + a.name" title="Download">&#xF01DA;</button>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+                <div class="reply" x-show="m.folder !== 'trash' && m.folder !== 'drafts'" x-ref="replyBox">
+                  <div class="reply-head"><span aria-hidden="true">&#xF054C;</span><span x-text="'Reply to ' + replyName(m)"></span></div>
+                  <textarea x-ref="replyInput" x-model="replyText" aria-label="Reply" :placeholder="'Write back to ' + replyName(m) + '…'" :aria-label="'Reply to ' + replyName(m)" @keydown.meta.enter.prevent="sendReply()" @keydown.ctrl.enter.prevent="sendReply()"></textarea>
+                  <div class="reply-foot">
+                    <span class="hint">Ctrl/⌘ + ↵ to send</span>
+                    <button class="ghost sm" @click="replyText = ''" :disabled="!replyText">Discard</button>
+                    <button class="primary sm" @click="sendReply()">&#xF048A; Send</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" popover="manual" role="status" aria-live="polite">
+  <template x-for="t in toasts" :key="t.id">
+    <div class="toast" :class="t.type" x-transition:leave="t-out-active" x-transition:leave-end="t-out-to">
+      <span aria-hidden="true" x-text="toastIcon(t.type)"></span>
+      <span class="grow" x-text="t.msg"></span>
+      <button class="link sm" x-show="t.action" x-text="t.action && t.action.label" @click="runToastAction(t)">Undo</button>
+      <button class="ghost icon sm" @click="dismissToast(t.id)" aria-label="Dismiss notification">&#xF0156;</button>
+    </div>
+  </template>
+</div>
+
+<!-- COMPONENTS -->
+<dialog id="d-comp" class="dlg-lg" aria-labelledby="comp-title" x-effect="sync($el, showComponents)" @close="showComponents = false" @click="backdrop($event)">
+  <header>
+    <div><h3 id="comp-title">Components</h3><div class="sub">Every size below is derived from one base unit.</div></div>
+    <span class="badge primary"><span class="dot"></span>desk.css</span>
+    <button class="icon ghost" @click="showComponents = false" aria-label="Close components">&#xF0156;</button>
+  </header>
+  <div class="tabs" role="tablist" aria-label="Component categories" @keydown.arrow-right.prevent="compTabNext(1)" @keydown.arrow-left.prevent="compTabNext(-1)">
+    <template x-for="ct in compTabs" :key="ct.id"><button role="tab" :class="{active: compTab === ct.id}" :aria-selected="compTab === ct.id" @click="compTab = ct.id" x-text="ct.name">Tab</button></template>
+  </div>
+
+  <div x-show="compTab === 'tokens'">
+    <div class="demo">
+      <div class="lab"><span class="fx">fx</span> live derivation</div>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th>Token</th><th>Formula</th><th class="num">Computed</th></tr></thead>
+          <tbody>
+            <template x-for="row in tokenRows" :key="row.name">
+              <tr><td class="mono text-sm faint" x-text="row.name"></td><td x-text="row.formula"></td><td class="num mono" x-text="fmtPx(row.val)"></td></tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="demo">
+      <div class="lab">Try it</div>
+      <p class="text-sm muted">Drag <strong>Base unit</strong> in the sidebar. Spacing, chrome, radii and the divider default all follow. Type scale and density are independent knobs.</p>
+      <div class="row">
+        <button class="primary" @click="design.u = 0.3125">Base 5px</button>
+        <button @click="design.u = 0.25">Base 4px</button>
+        <button @click="design.density = design.density === 1.25 ? 1 : 1.25">Toggle density</button>
+        <button class="ghost" @click="resetDesign()">Reset all</button>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="compTab === 'forms'" x-cloak>
+    <form @submit.prevent="submitForm()">
+      <div class="demo">
+        <div class="lab">Inputs</div>
+        <div class="split">
+          <div>
+            <div class="field"><label for="cf-name">Display name</label><input id="cf-name" type="text" x-model="form.name" placeholder="e.g. Alex Morgan"><span class="help">Shown on outgoing mail.</span></div>
+            <div class="field"><label for="cf-freq">Digest frequency</label><select id="cf-freq" x-model="form.freq"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+            <div class="field"><label for="cf-sig">Signature</label><textarea id="cf-sig" rows="3" x-model="form.signature"></textarea></div>
+          </div>
+          <div class="stack">
+            <fieldset>
+              <legend>Notify me about</legend>
+              <label><input type="checkbox" value="replies" x-model="form.checks"> Direct replies</label>
+              <label><input type="checkbox" value="mentions" x-model="form.checks"> Mentions</label>
+              <label><input type="checkbox" value="digest" x-model="form.checks"> Weekly digest</label>
+            </fieldset>
+            <fieldset>
+              <legend>Row density (live)</legend>
+              <label><input type="radio" name="cf-density" :value="1.25" x-model.number="design.density"> Comfortable</label>
+              <label><input type="radio" name="cf-density" :value="1" x-model.number="design.density"> Compact</label>
+            </fieldset>
+            <div>
+              <span class="text-sm muted">Calendar range</span>
+              <div class="group" role="group" aria-label="Calendar range">
+                <button type="button" :aria-pressed="form.range === 'day'" @click="form.range = 'day'">Day</button>
+                <button type="button" :aria-pressed="form.range === 'week'" @click="form.range = 'week'">Week</button>
+                <button type="button" :aria-pressed="form.range === 'month'" @click="form.range = 'month'">Month</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demo"><div class="lab"><span class="fx">fx</span> live state</div><pre tabindex="0" x-text="JSON.stringify(form, null, 2)"></pre></div>
+      <div class="row"><button type="submit" class="primary">&#xF012C; Submit</button><button type="button" @click="resetForm()">Reset</button></div>
+    </form>
+  </div>
+
+  <div x-show="compTab === 'feedback'" x-cloak>
+    <div class="demo"><div class="lab">Toasts · bottom-left · auto-dismiss 3s</div>
+      <div class="row">
+        <button class="ok" @click="toast('ok', 'Workbook saved. All cells recalculated.')">Success toast</button>
+        <button class="danger" @click="toast('danger', 'Sync failed: connection to mail server lost.')">Danger toast</button>
+        <button class="warn" @click="toast('warn', 'Storage almost full: 92% of quota used.')">Warning toast</button>
+        <button class="info" @click="toast('info', 'A new version of MailInbox is available.')">Info toast</button>
+      </div>
+    </div>
+    <div class="demo"><div class="lab">Dialog</div>
+      <div class="row">
+        <button class="primary" @click="showDemo = true">&#xF0570; Open demo dialog</button>
+        <button @click="askConfirm({title: 'Discard draft?', message: 'This draft has unsaved edits. Discarding cannot be undone.', label: 'Discard', onConfirm: () => toast('danger', 'Draft discarded.')})">Open confirm dialog</button>
+      </div>
+    </div>
+    <div class="demo"><div class="lab">Alerts</div>
+      <div class="alert ok"><span aria-hidden="true">&#xF05E0;</span><div><strong>All changes saved</strong><br>Your last edit synced to the server 12 seconds ago.</div></div>
+      <div class="alert danger"><span aria-hidden="true">&#xF0029;</span><div><strong>Delivery failed</strong><br>One recipient address bounced. Check the address and retry.</div></div>
+      <div class="alert warn"><span aria-hidden="true">&#xF0026;</span><div><strong>Large attachment</strong><br>Files over 20 MB are shared as links instead of attachments.</div></div>
+      <div class="alert info"><span aria-hidden="true">&#xF02FC;</span><div><strong>Scheduled maintenance</strong><br>Search indexing pauses Sunday 02:00 to 02:30 UTC.</div></div>
+    </div>
+  </div>
+
+  <div x-show="compTab === 'data'" x-cloak>
+    <div class="demo"><div class="lab">Table</div>
+      <div class="table-wrap" tabindex="0">
+        <table class="hover">
+          <thead><tr><th>#</th><th>Cell</th><th>Sender</th><th>Status</th><th class="num">Size</th></tr></thead>
+          <tbody>
+            <tr><td class="faint">1</td><td class="mono text-sm faint">A2</td><td>Priya Sharma</td><td><span class="badge ok"><span class="dot"></span>Sent</span></td><td class="num mono">1.2 MB</td></tr>
+            <tr><td class="faint">2</td><td class="mono text-sm faint">A3</td><td>Ledgerly Billing</td><td><span class="badge danger"><span class="dot"></span>Failed</span></td><td class="num mono">96 KB</td></tr>
+            <tr><td class="faint">3</td><td class="mono text-sm faint">A4</td><td>Marcus Chen</td><td><span class="badge info"><span class="dot"></span>Queued</span></td><td class="num mono">14 KB</td></tr>
+            <tr><td class="faint">4</td><td class="mono text-sm faint">A5</td><td>Alex Morgan</td><td><span class="badge secondary"><span class="dot"></span>Draft</span></td><td class="num mono">6 KB</td></tr>
+            <tr><td class="faint">5</td><td class="mono text-sm faint">A6</td><td>Skyline Air</td><td><span class="badge warn"><span class="dot"></span>Scheduled</span></td><td class="num mono">22 KB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="demo"><div class="lab">List group</div>
+      <div class="listgroup" role="listbox" aria-label="Mail settings">
+        <template x-for="(item, i) in compList" :key="item.label">
+          <button type="button" role="option" :aria-selected="compListActive === i" @click="compListActive = i"><span aria-hidden="true" x-text="item.icon"></span><span x-text="item.label">Option</span><span class="chev" aria-hidden="true">&#xF0142;</span></button>
+        </template>
+      </div>
+    </div>
+    <div class="demo"><div class="lab">Badges</div>
+      <div class="row">
+        <span class="badge primary"><span class="dot"></span>Primary</span><span class="badge secondary"><span class="dot"></span>Secondary</span>
+        <span class="badge ok"><span class="dot"></span>Success</span><span class="badge danger"><span class="dot"></span>Danger</span>
+        <span class="badge warn"><span class="dot"></span>Warning</span><span class="badge info"><span class="dot"></span>Info</span>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="compTab === 'layout'" x-cloak>
+    <div class="demo"><div class="lab">Cards</div>
+      <div class="split">
+        <article class="card"><header><h3>Storage</h3><span class="badge primary">28%</span></header><progress value="28" max="100" aria-label="Storage used"></progress><p class="text-sm muted">4.2 GB of 15 GB used. Attachments count toward quota; archived mail does not.</p><footer><button class="ghost sm" @click="showAccount = true">Manage</button></footer></article>
+        <article class="card"><p><strong>Headerless card.</strong></p><p class="text-sm muted">For quiet content that does not need a title bar. Same border, same derived radius.</p><pre tabindex="0">=SUM(B2:B9)   → 181,650</pre></article>
+      </div>
+    </div>
+    <div class="demo"><div class="lab">Button variants</div>
+      <div class="row"><button class="primary">Primary</button><button class="secondary">Secondary</button><button class="danger">Danger</button><button class="ok">Success</button><button class="ghost">Ghost</button><button>Default</button><button class="primary" disabled>Disabled</button></div>
+    </div>
+    <div class="demo"><div class="lab">Button sizes</div>
+      <div class="row"><button class="primary sm">Small</button><button class="primary">Default</button><button class="primary lg">Large</button></div>
+    </div>
+  </div>
+
+  <footer><span class="foot-note">MailInbox · a demo built on desk.css</span><button @click="showComponents = false">Close</button></footer>
+</dialog>
+
+<!-- DEMO DIALOG -->
+<dialog id="d-demo" class="dlg-sm" aria-labelledby="demo-title" x-effect="sync($el, showDemo)" @close="showDemo = false" @click="backdrop($event)">
+  <header><h3 id="demo-title">Save changes?</h3><button class="icon ghost" @click="showDemo = false" aria-label="Close dialog">&#xF0156;</button></header>
+  <p class="text-sm muted">You edited 3 cells in <span class="mono text-xs">Assumptions!B12:B14</span>. Save before closing the workbook?</p>
+  <footer><button class="ghost" @click="showDemo = false">Cancel</button><button class="primary" @click="showDemo = false; toast('ok', 'Changes saved to workbook.')">&#xF012C; Save</button></footer>
+</dialog>
+
+<!-- CONFIRM -->
+<dialog id="d-confirm" class="dlg-sm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-msg" x-effect="sync($el, confirmDialog.open)" @close="confirmDialog.open = false" @click="backdrop($event)">
+  <header><h3 id="confirm-title" x-text="confirmDialog.title"></h3><button class="icon ghost" @click="confirmDialog.open = false" aria-label="Close dialog">&#xF0156;</button></header>
+  <p class="text-sm muted" id="confirm-msg" x-text="confirmDialog.message"></p>
+  <footer><button class="ghost" autofocus @click="confirmDialog.open = false">Cancel</button><button class="danger" @click="doConfirm()" x-text="confirmDialog.label">Confirm</button></footer>
+</dialog>
+
+<!-- COMPOSE -->
+<dialog id="d-compose" class="dlg-md" aria-labelledby="compose-title" x-effect="sync($el, showCompose)" @close="showCompose = false" @click="backdrop($event)">
+  <header><div><h3 id="compose-title" x-text="editingDraftId ? 'Edit draft' : 'New message'"></h3><div class="sub">From alex@example.org</div></div><button class="icon ghost" @click="showCompose = false" aria-label="Close compose">&#xF0156;</button></header>
+  <div class="field"><label for="cm-to">To</label><input id="cm-to" type="email" autofocus x-model="composeForm.to" placeholder="name@company.com"></div>
+  <div class="field"><label for="cm-subject">Subject</label><input id="cm-subject" type="text" x-model="composeForm.subject" placeholder="What's this about?"></div>
+  <div class="field"><label for="cm-tag">Label</label><select id="cm-tag" x-model="composeForm.tag"><option value="work">Work</option><option value="personal">Personal</option><option value="finance">Finance</option><option value="travel">Travel</option></select></div>
+  <div class="field"><label for="cm-body">Message</label><textarea id="cm-body" rows="6" x-model="composeForm.body" placeholder="Write something worth reading…"></textarea></div>
+  <footer><span class="foot-note">drafts land in Drafts</span><button class="ghost" @click="saveDraft()">Save draft</button><button class="primary" @click="sendCompose()">&#xF048A; Send</button></footer>
+</dialog>
+
+<!-- PROFILE -->
+<dialog id="d-account" class="dlg-sm" aria-labelledby="acct-title" x-effect="sync($el, showAccount)" @close="showAccount = false" @click="backdrop($event)">
+  <header><h3 id="acct-title">Profile</h3><button class="icon ghost" @click="showAccount = false" aria-label="Close profile">&#xF0156;</button></header>
+  <div class="acct"><div class="av ok" aria-hidden="true">A</div><div><b>Alex Morgan</b><span>alex@example.org</span></div></div>
+  <div class="row"><span class="badge primary"><span class="dot"></span>Pro plan</span><span class="badge ok"><span class="dot"></span>2FA enabled</span><span class="badge info"><span class="dot"></span>IMAP · SSL</span></div>
+  <div class="acct-row"><span>Theme</span>
+    <div class="group" role="group" aria-label="Theme">
+      <button class="sm" :aria-pressed="theme === 'light'" @click="theme = 'light'">&#xF0599; Light</button>
+      <button class="sm" :aria-pressed="theme === 'dark'" @click="theme = 'dark'">&#xF0594; Dark</button>
+    </div>
+  </div>
+  <div class="acct-row"><span>Storage</span><span class="mono text-xs faint">4.2 / 15 GB</span></div>
+  <progress value="28" max="100" aria-label="Storage used"></progress>
+  <footer><button class="ghost danger" @click="showAccount = false; signOut()">&#xF0343; Sign out</button><button @click="showAccount = false">Close</button></footer>
+</dialog>
+
+<script>
+/* Divider drag. Sets --list-w on .panes only. Default and reset are derived; runtime values are px. */
+(function () {
+  var KEY = 'mailinbox.sizes';
+  var sizes = { vertical: null, horizontal: null };
+  try { Object.assign(sizes, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  var panes = document.getElementById('panes'), divider = document.getElementById('divider'), list = document.getElementById('listPane'), drag = null;
+  function orientation() { return panes.classList.contains('horizontal') ? 'horizontal' : 'vertical'; }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(sizes)); } catch (e) {} }
+  function clamp(v, max) { return Math.max(200, Math.min(v, Math.floor(max * 0.75))); }
+  function measured() { var r = list.getBoundingClientRect(); return orientation() === 'vertical' ? r.width : r.height; }
+  function setAria(v) {
+    var r = panes.getBoundingClientRect();
+    var max = Math.floor((orientation() === 'vertical' ? r.width : r.height) * 0.75) || 1200;
+    divider.setAttribute('aria-valuenow', Math.round(v)); divider.setAttribute('aria-valuemax', max);
+  }
+  function apply(view) {
+    var o = view || orientation(), v = sizes[o];
+    if (v == null) panes.style.removeProperty('--list-w'); else panes.style.setProperty('--list-w', v + 'px');
+    setAria(v == null ? measured() : v);
+  }
+  function startDrag(e) {
+    if (window.innerWidth <= 768) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var o = orientation();
+    drag = { o: o, start: o === 'vertical' ? e.clientX : e.clientY, size: measured() };
+    try { divider.setPointerCapture(e.pointerId); } catch (err) {}
+    divider.focus({ preventScroll: true });
+    document.body.classList.add('is-resizing', o === 'vertical' ? 'resize-col' : 'resize-row');
+    e.preventDefault();
+  }
+  function moveDrag(e) {
+    if (!drag) return;
+    var pr = panes.getBoundingClientRect(), pos = drag.o === 'vertical' ? e.clientX : e.clientY, max = drag.o === 'vertical' ? pr.width : pr.height;
+    var next = clamp(drag.size + (pos - drag.start), max);
+    panes.style.setProperty('--list-w', next + 'px'); setAria(next);
+  }
+  function endDrag() {
+    if (!drag) return;
+    sizes[drag.o] = Math.round(measured()); persist(); drag = null;
+    document.body.classList.remove('is-resizing', 'resize-col', 'resize-row');
+  }
+  divider.addEventListener('pointerdown', startDrag);
+  divider.addEventListener('pointermove', moveDrag);
+  divider.addEventListener('pointerup', endDrag);
+  divider.addEventListener('pointercancel', endDrag);
+  divider.addEventListener('dblclick', function () { if (window.innerWidth <= 768) return; sizes[orientation()] = null; apply(); persist(); });
+  window.dividerCtl = {
+    apply: apply,
+    nudge: function (d) {
+      if (window.innerWidth <= 768) return;
+      var o = orientation(), r = panes.getBoundingClientRect();
+      var next = clamp(measured() + d, o === 'vertical' ? r.width : r.height);
+      sizes[o] = Math.round(next); panes.style.setProperty('--list-w', next + 'px'); setAria(next); persist();
+    },
+    reset: function () { if (window.innerWidth <= 768) return; sizes[orientation()] = null; apply(); persist(); }
+  };
+  apply('vertical');
+})();
+
+function app() {
+  var ME = { name: 'Alex Morgan', email: 'alex@example.org' };
+  var now = Date.now(), H = 3600000, D = 86400000;
+  var SIG = '<div class="signature"><div class="sig-name">Alex Morgan</div><div class="sig-contact">alex@example.org</div></div>';
+  function designDefaults() { return { u: 0.25, scale: 1, density: 1.25, radius: 1, fs: 1, accent: 'forestgreen', paper: true, grid: true, motion: true }; }
+  function formDefaults() { return { name: 'Alex Morgan', freq: 'weekly', signature: 'Best,\nAlex', checks: ['replies'], range: 'week' }; }
+  return {
+    /* glyphs from desk.icons.css, as characters */
+    I: { menu: '\u{F035C}', sun: '\u{F0599}', moon: '\u{F0594}', star: '\u{F04CE}', starO: '\u{F04D2}', inbox: '\u{F0687}', clock: '\u{F0150}', send: '\u{F048A}', edit: '\u{F03EB}', archive: '\u{F003C}', trash: '\u{F01B4}', tag: '\u{F04F9}', users: '\u{F0849}' },
+    theme: 'light', sidebarOpen: true, view: 'vertical',
+    activeFolder: 'inbox', activeTab: 'primary', activeLabel: null,
+    filter: '', search: '', selectedId: null, checked: [], replyText: '',
+    refreshing: false, lastSync: '09:41', sortMode: 'newest',
+    showComponents: false, compTab: 'tokens', compListActive: 0,
+    showDemo: false, showCompose: false, editingDraftId: null, showAccount: false,
+    confirmDialog: { open: false, title: '', message: '', label: 'Confirm', onConfirm: null },
+    toasts: [], form: formDefaults(), composeForm: { to: '', subject: '', tag: 'work', body: '' },
+    design: designDefaults(), _uid: 100, _wasTablet: false,
+
+    /* the ten data-accent presets of desk.css: light fill, dark fill, and the check mark colour on each */
+    accents: [
+      { id: 'forestgreen', name: 'ForestGreen', l: '#1e891f', d: '#47aa44', ol: '#ffffff', od: '#101214' },
+      { id: 'royalblue', name: 'RoyalBlue', l: '#4169e1', d: '#6492ff', ol: '#ffffff', od: '#101214' },
+      { id: 'slateblue', name: 'SlateBlue', l: '#6a5acd', d: '#9387fe', ol: '#ffffff', od: '#101214' },
+      { id: 'slategrey', name: 'SlateGrey', l: '#687888', d: '#8898a9', ol: '#ffffff', od: '#101214' },
+      { id: 'seagreen', name: 'MediumSeaGreen', l: '#3cb371', d: '#3cb371', ol: '#101214', od: '#101214' },
+      { id: 'indigo', name: 'Indigo', l: '#4b0082', d: '#b17cf7', ol: '#ffffff', od: '#101214' },
+      { id: 'darkred', name: 'DarkRed', l: '#8b0000', d: '#f06e5d', ol: '#ffffff', od: '#101214' },
+      { id: 'firebrick', name: 'FireBrick', l: '#b22222', d: '#f9685e', ol: '#ffffff', od: '#101214' },
+      { id: 'orange', name: 'Orange', l: '#ffa500', d: '#ffa500', ol: '#101214', od: '#101214' },
+      { id: 'black', name: 'Black', l: '#000000', d: '#e6e8ea', ol: '#ffffff', od: '#101214' }
+    ],
+    folders: [
+      { id: 'inbox', name: 'Inbox', icon: '\u{F0687}' }, { id: 'starred', name: 'Starred', icon: '\u{F04CE}' },
+      { id: 'scheduled', name: 'Scheduled', icon: '\u{F0150}' }, { id: 'sent', name: 'Sent', icon: '\u{F048A}' },
+      { id: 'drafts', name: 'Drafts', icon: '\u{F03EB}' }, { id: 'archive', name: 'Archive', icon: '\u{F003C}' },
+      { id: 'trash', name: 'Trash', icon: '\u{F01B4}' }
+    ],
+    labels: [{ id: 'work', name: 'Work' }, { id: 'personal', name: 'Personal' }, { id: 'finance', name: 'Finance' }],
+    tabs: [{ id: 'primary', name: 'Primary', icon: '\u{F0687}' }, { id: 'promotions', name: 'Promotions', icon: '\u{F04F9}' }, { id: 'social', name: 'Social', icon: '\u{F0849}' }],
+    compTabs: [{ id: 'tokens', name: 'Tokens' }, { id: 'forms', name: 'Forms' }, { id: 'feedback', name: 'Feedback' }, { id: 'data', name: 'Data Display' }, { id: 'layout', name: 'Layout' }],
+    compList: [{ label: 'Inbox rules', icon: '\u{F04F9}' }, { label: 'Auto-archive after 30 days', icon: '\u{F003C}' }, { label: 'Signature', icon: '\u{F03EB}' }, { label: 'Out of office', icon: '\u{F0150}' }],
+    notifs: [
+      { id: 1, icon: '\u{F0029}', tone: 'info', text: 'New sign-in from Lisbon, PT · Chrome on Windows', time: '09:12', unread: true, action: 'account' },
+      { id: 2, icon: '\u{F05E0}', tone: 'ok', text: 'Priya shared Q4_Budget_v7.xlsx with you', time: '08:47', unread: true, mailId: 1 },
+      { id: 3, icon: '\u{F0026}', tone: 'warn', text: 'Storage is 28% full: 4.2 GB of 15 GB', time: 'Thu', unread: false, action: 'account' }
+    ],
+    mails: [
+      { id: 1, folder: 'inbox', tab: 'primary', tag: 'work', unread: true, starred: true, from: { name: 'Priya Sharma', email: 'priya@northwind.io' }, to: ME.email, time: '09:42', ts: now - 1 * H, subject: 'Q4 budget review: final numbers locked', preview: 'We closed the variance at −2.4%. Workbook attached with the pivot tabs refreshed…', attachments: [{ name: 'Q4_Budget_v7.xlsx', size: '1.2 MB', kind: 'xlsx' }, { name: 'Variance_Summary.pdf', size: '340 KB', kind: 'pdf' }],
+        body: '<p>Hi Alex,</p><p>Finance signed off this morning. We closed Q4 at <strong>−2.4% variance</strong> against plan. The cloud line item did most of the damage, but hiring came in under.</p><table><thead><tr><th>Line item</th><th>Plan</th><th>Actual</th><th>Δ</th></tr></thead><tbody><tr><td>Cloud infra</td><td class="num">48,000</td><td class="num">52,300</td><td class="num neg">+4,300</td></tr><tr><td>Hiring</td><td class="num">120,000</td><td class="num">111,400</td><td class="num pos">−8,600</td></tr><tr><td>Tooling</td><td class="num">18,500</td><td class="num">17,950</td><td class="num pos">−550</td></tr></tbody></table><p>The attached workbook has the pivot tabs refreshed. Can you sanity-check <span class="mono">Assumptions!B14</span> before I forward to Dana?</p><p>Thanks!</p><div class="signature"><div class="sig-name">Priya Sharma</div><div class="sig-role">Finance Lead · Northwind Labs</div><div class="sig-contact">priya@northwind.io · +351 21 555 0142</div></div>' },
+      { id: 2, folder: 'inbox', tab: 'primary', tag: 'finance', unread: true, starred: false, from: { name: 'Ledgerly Billing', email: 'billing@ledgerly.app' }, to: ME.email, time: '08:05', ts: now - 2.6 * H, subject: 'Invoice #2041 is 6 days overdue', preview: 'Your November invoice of €1,240.00 failed to settle. Update your payment method…', attachments: [{ name: 'Invoice_2041.pdf', size: '96 KB', kind: 'pdf' }],
+        body: '<p>Hello Alex,</p><p class="amount-line"><span class="amount">€1,240.00</span> <span class="badge danger"><span class="dot"></span>Overdue · 6 days</span></p><p>We\'ll retry the card ending <span class="mono">4421</span> on Monday. To avoid interruption:</p><ul><li>Update your billing details before <strong>Nov 24</strong>.</li><li>Workspaces move to read-only after 14 days overdue.</li><li>Exports and API access stay available throughout.</li></ul><p>The full invoice is attached for your records.</p><div class="signature"><div class="sig-name">Ledgerly Billing</div><div class="sig-role">Automated message. Replies are monitored.</div><div class="sig-contact">billing@ledgerly.app</div></div>' },
+      { id: 3, folder: 'inbox', tab: 'primary', tag: 'work', unread: false, starred: false, from: { name: 'Marcus Chen', email: 'marcus@northwind.io' }, to: ME.email, time: 'Yesterday', ts: now - 1 * D, subject: 'Sprint 42 planning: notes & owners', preview: 'Notes from this morning. Owners are inline; flag anything I misheard…', attachments: [],
+        body: '<p>Hey,</p><p>Notes from this morning. Owners are inline; flag anything I misheard:</p><ul><li><strong>Grid virtualization</strong>: Marcus, target Wednesday.</li><li><strong>Formula-bar autocomplete</strong>: Ana, spec review first.</li><li><strong>Dark-mode audit</strong>: you, whenever the contrast checker stops crying.</li></ul><p>Board is updated. Velocity looked healthy at <strong>34 points</strong>, so I kept the scope honest.</p><div class="signature"><div class="sig-name">Marcus Chen</div><div class="sig-role">Engineering Manager · Northwind Labs</div><div class="sig-contact">marcus@northwind.io</div></div>' },
+      { id: 4, folder: 'inbox', tab: 'promotions', tag: 'travel', unread: true, starred: false, from: { name: 'Skyline Air', email: 'fares@skylineair.com' }, to: ME.email, time: 'Thu', ts: now - 2 * D, subject: 'Fare drop: Lisbon → New York from $312', preview: 'Your watched route just dropped 23%. The window closes Sunday at midnight…', attachments: [],
+        body: '<p>Good news for your watchlist,</p><p><strong>Lisbon → New York (JFK)</strong> just dropped <strong>23%</strong>. The fare window closes Sunday at midnight.</p><table><thead><tr><th>Dates</th><th>Cabin</th><th>Fare</th></tr></thead><tbody><tr><td>Jan 12 – 19</td><td>Economy</td><td class="num">$312</td></tr><tr><td>Jan 12 – 19</td><td>Premium</td><td class="num">$588</td></tr><tr><td>Feb 02 – 09</td><td>Economy</td><td class="num">$329</td></tr></tbody></table><p class="fine">Fares include taxes, exclude checked bags. Subject to availability at time of booking.</p><div class="signature"><div class="sig-name">Skyline Air</div><div class="sig-role">Fare alerts · you watch 3 routes</div><div class="sig-contact">fares@skylineair.com</div></div>' },
+      { id: 5, folder: 'inbox', tab: 'social', tag: 'personal', unread: false, starred: false, from: { name: 'Family Circle', email: 'hello@familycircle.app' }, to: ME.email, time: 'Nov 12', ts: now - 9 * D, subject: 'Dad commented on your photo', preview: '“That bridge looks exactly like the one from our ’98 trip…” plus 2 new reactions.', attachments: [],
+        body: '<p>Your dad left a comment on <strong>“Bridge at dusk”</strong>:</p><blockquote>“That bridge looks exactly like the one from our ’98 trip. Your mother insisted we stop for photos then too. Some things never change.”</blockquote><p>Two more reactions from <strong>Mom</strong> and <strong>Rita</strong>. The album now has 41 photos.</p><div class="signature"><div class="sig-name">Family Circle</div><div class="sig-role">Keeping 6 people in one thread since 2019</div><div class="sig-contact">hello@familycircle.app</div></div>' },
+      { id: 6, folder: 'scheduled', tab: 'primary', tag: 'work', unread: false, starred: false, from: ME, to: 'team@northwind.io', time: 'Mon 08:00', ts: now + 2 * D, subject: 'Weekly metrics digest: W47', preview: 'Scheduled for Monday 08:00. Active sheets 1,204 (+6% WoW); shared workbooks up…', attachments: [],
+        body: '<p>Team, this digest is queued to send <strong>Monday 08:00</strong>. Snapshot below:</p><table><thead><tr><th>Metric</th><th>W46</th><th>W47</th></tr></thead><tbody><tr><td>Active sheets</td><td class="num">1,136</td><td class="num">1,204</td></tr><tr><td>Shared workbooks</td><td class="num">208</td><td class="num">231</td></tr><tr><td>API calls</td><td class="num">1.4M</td><td class="num">1.6M</td></tr></tbody></table><p>Everything green. I\'ll add churn once the cohort query is fixed.</p><div class="signature"><div class="sig-name">Alex Morgan</div><div class="sig-role">Product · MailInbox</div><div class="sig-contact">alex@example.org</div></div>' },
+      { id: 7, folder: 'drafts', tab: 'primary', tag: 'personal', unread: false, starred: false, from: ME, to: 'rita@moreno.family', time: 'Nov 14', ts: now - 7 * D, subject: 'Re: Weekend cabin plans', preview: 'I can drive up Friday after work, leaving around six. Still need to confirm…', attachments: [],
+        body: '<p>Rita,</p><p>I can drive up Friday after work, leaving around six. I\'ll grab firewood and the good coffee on the way.</p><p>Still need to confirm whether Sam is joining, and whether the lake road is open this late in the season.</p><div class="signature"><div class="sig-name">Alex Morgan</div><div class="sig-contact">alex@example.org</div></div>' },
+      { id: 8, folder: 'sent', tab: 'primary', tag: 'finance', unread: false, starred: true, from: ME, to: 'sofia@almeida.rentals', time: 'Nov 1', ts: now - 20 * D, subject: 'Payment confirmation: November rent', preview: 'Hi Sofia, transferring the November rent today. Receipt attached for your records…', attachments: [{ name: 'Rent_Receipt_Nov.pdf', size: '82 KB', kind: 'pdf' }],
+        body: '<p>Hi Sofia,</p><p>Transferring the November rent today: <strong>€950.00</strong>, same account as before. Receipt attached for your records.</p><p>Reference: <span class="mono">REF 2026-11-01-8841</span></p><p>Also, the kitchen tap drip finally stopped after the washer replacement. Thanks for sending the part.</p><div class="signature"><div class="sig-name">Alex Morgan</div><div class="sig-contact">alex@example.org</div></div>' }
+    ],
+
+    init() {
+      var stored = null; try { stored = localStorage.getItem('mailinbox.theme'); } catch (e) {}
+      this.theme = stored || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', this.theme);
+      this.$watch('theme', function (v) { document.documentElement.setAttribute('data-theme', v); try { localStorage.setItem('mailinbox.theme', v); } catch (e) {} });
+      try { Object.assign(this.design, JSON.parse(localStorage.getItem('mailinbox.design') || '{}')); } catch (e) {}
+      this.applyDesign();
+      this.$watch('design', () => this.applyDesign());
+      try { var sv = JSON.parse(localStorage.getItem('mailinbox.view') || '{}'); if (sv.folder) this.activeFolder = sv.folder; if (sv.tab) this.activeTab = sv.tab; if (sv.sort) this.sortMode = sv.sort; } catch (e) {}
+      this.$watch('activeFolder', () => this.saveView()); this.$watch('activeTab', () => this.saveView()); this.$watch('sortMode', () => this.saveView());
+      this.$watch('view', function (v) { if (window.dividerCtl) window.dividerCtl.apply(v); });
+      this._wasTablet = matchMedia('(max-width:1024px)').matches;
+      this.sidebarOpen = !this._wasTablet;
+      if (window.dividerCtl) window.dividerCtl.apply(this.view);
+      var tp = document.getElementById('toasts'); try { tp.showPopover(); } catch (e) {}
+    },
+    applyDesign() {
+      var d = this.design, s = document.documentElement.style;
+      s.setProperty('--u', d.u + 'rem'); s.setProperty('--ui-scale', d.scale);
+      s.setProperty('--density', d.density); s.setProperty('--radius-factor', d.radius);
+      s.setProperty('--fs-base', d.fs + 'rem');
+      document.documentElement.setAttribute('data-accent', d.accent || 'forestgreen');
+      if (d.paper) document.documentElement.setAttribute('data-paper', ''); else document.documentElement.removeAttribute('data-paper');
+      document.documentElement.setAttribute('data-grid', d.grid ? 'on' : 'off');
+      document.documentElement.setAttribute('data-motion', d.motion ? 'on' : 'off');
+      try { localStorage.setItem('mailinbox.design', JSON.stringify(d)); } catch (e) {}
+      if (window.dividerCtl) window.dividerCtl.apply(this.view);
+    },
+    resetDesign() { this.design = designDefaults(); this.toast('info', 'Design settings reset.'); },
+    saveView() { try { localStorage.setItem('mailinbox.view', JSON.stringify({ folder: this.activeFolder, tab: this.activeTab, sort: this.sortMode })); } catch (e) {} },
+    get accentName() { var a = this.accents.find(x => x.id === this.design.accent); return a ? a.name : ''; },
+    get rootPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; },
+    get uPx() { return this.design.u * this.rootPx; },
+    fmtPx(v) { return (Math.round(v * 10) / 10) + 'px'; },
+    get tokenRows() {
+      var u = this.uPx, d = this.design, fs = d.fs * this.rootPx;
+      return [
+        { name: '--u', formula: 'base unit', val: u },
+        { name: '--s-1', formula: 'u × 1', val: u },
+        { name: '--s-4', formula: 'u × 4', val: u * 4 },
+        { name: '--s-7', formula: 'u × 12', val: u * 12 },
+        { name: '--r', formula: 'u × 1 × radius-factor', val: u * d.radius },
+        { name: '--r-lg', formula: 'u × 1.5 × radius-factor', val: u * 1.5 * d.radius },
+        { name: '--h-topbar', formula: 'u × 12', val: u * 12 },
+        { name: '--side', formula: 'u × 59', val: u * 59 },
+        { name: '--list-w (default)', formula: 'u × 95', val: u * 95 },
+        { name: '--h-control', formula: 'u × 8 × density', val: u * 8 * d.density },
+        { name: '--row-pad-y', formula: 'u × 2.5 × density', val: u * 2.5 * d.density },
+        { name: '--fs-base', formula: 'type base', val: fs },
+        { name: '--fs-xl', formula: 'type base × 1.4286', val: fs * 1.4286 }
+      ];
+    },
+    get sortLabel() { return { newest: 'Newest first', oldest: 'Oldest first', unread: 'Unread first' }[this.sortMode]; },
+    cycleSort() { var o = ['newest', 'oldest', 'unread']; this.sortMode = o[(o.indexOf(this.sortMode) + 1) % o.length]; },
+    handleResize() { var t = matchMedia('(max-width:1024px)').matches; if (t && !this._wasTablet) this.sidebarOpen = false; if (!t && this._wasTablet) this.sidebarOpen = true; this._wasTablet = t; },
+
+    /* native <dialog> helpers: the flag drives the element, the element's own close event resets the flag */
+    sync(el, on) { if (on && !el.open) el.showModal(); else if (!on && el.open) el.close(); },
+    backdrop(e) {
+      if (e.target !== e.currentTarget) return;
+      var r = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+    },
+    closeMenu(el) { var d = el.closest('details'); if (d) d.removeAttribute('open'); },
+
+    get searchActive() { return this.search.trim().length > 0; },
+    contextMails() {
+      if (this.activeLabel) return this.mails.filter(function (m) { return m.tag === this.activeLabel && m.folder !== 'trash'; }, this);
+      if (this.activeFolder === 'starred') return this.mails.filter(function (m) { return m.starred && m.folder !== 'trash'; });
+      return this.mails.filter(function (m) { return m.folder === this.activeFolder; }, this);
+    },
+    matches(m, q) { return (m.from.name + ' ' + m.from.email + ' ' + m.subject + ' ' + m.preview + ' ' + m.body.replace(/<[^>]*>/g, ' ')).toLowerCase().indexOf(q) !== -1; },
+    get filteredMails() {
+      var self = this, list, q = this.search.trim().toLowerCase();
+      if (q) { list = this.mails.filter(function (m) { return m.folder !== 'trash' && self.matches(m, q); }); }
+      else {
+        list = this.contextMails();
+        if (!this.activeLabel) list = list.filter(function (m) { return m.tab === self.activeTab; });
+        var f = this.filter.trim().toLowerCase();
+        if (f) list = list.filter(function (m) { return self.matches(m, f); });
+      }
+      list = list.slice();
+      if (this.sortMode === 'oldest') list.sort(function (a, b) { return a.ts - b.ts; });
+      else if (this.sortMode === 'unread') list.sort(function (a, b) { return (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || b.ts - a.ts; });
+      else list.sort(function (a, b) { return b.ts - a.ts; });
+      return list;
+    },
+    get selectedMail() { var id = this.selectedId; return this.mails.find(function (m) { return m.id === id; }) || null; },
+    get selectedMailArr() { var m = this.selectedMail; return m ? [m] : []; },
+    get allChecked() { var c = this.checked, l = this.filteredMails; return l.length > 0 && l.every(function (m) { return c.indexOf(m.id) !== -1; }); },
+    get unreadNotifs() { return this.notifs.filter(function (n) { return n.unread; }).length; },
+    get listTitle() {
+      if (this.searchActive) return 'Search results';
+      if (this.activeLabel) { var l = this.labels.find(function (x) { return x.id === this.activeLabel; }, this); return l ? l.name : 'Label'; }
+      var f = this.folders.find(function (x) { return x.id === this.activeFolder; }, this); return f ? f.name : 'Inbox';
+    },
+    get emptyTitle() {
+      if (this.searchActive) return 'No matches for “' + this.search.trim() + '”';
+      if (this.filter.trim()) return 'Nothing matches this filter';
+      if (this.activeFolder === 'inbox' && this.activeTab === 'primary') return 'Inbox zero, nicely done';
+      return 'Nothing here yet';
+    },
+    get emptySub() {
+      if (this.searchActive) return 'Try a different term, or clear the search.';
+      if (this.filter.trim()) return 'The filter is hiding everything in this view.';
+      return 'When mail arrives in this view, it will show up right here.';
+    },
+    folderCount(id) {
+      var ms = this.mails;
+      if (id === 'inbox') return ms.filter(function (m) { return m.folder === 'inbox' && m.unread; }).length;
+      if (id === 'starred') return ms.filter(function (m) { return m.starred && m.folder !== 'trash' && m.unread; }).length;
+      if (id === 'scheduled' || id === 'drafts' || id === 'trash') return ms.filter(function (m) { return m.folder === id; }).length;
+      return 0;
+    },
+    tabCount(t) { return this.contextMails().filter(function (m) { return m.tab === t && m.unread; }).length; },
+    labelCount(tag) { return this.mails.filter(function (m) { return m.tag === tag && m.folder !== 'trash'; }).length; },
+    tagTone(tag) { return { work: 'info', personal: 'secondary', finance: 'ok', travel: 'warn' }[tag] || 'primary'; },
+    fileTone(kind) { return { xlsx: 'primary', pdf: 'danger', png: 'info' }[kind] || 'secondary'; },
+    tagName(tag) { return tag.charAt(0).toUpperCase() + tag.slice(1); },
+    toastIcon(type) { return { ok: '\u{F05E0}', danger: '\u{F0029}', warn: '\u{F0026}', info: '\u{F02FC}' }[type] || '\u{F02FC}'; },
+    replyName(m) { return m.from.email === ME.email ? (m.to || m.from.email) : m.from.name; },
+    replyEmail(m) { return m.from.email === ME.email ? (m.to || m.from.email) : m.from.email; },
+
+    selectFolder(id) { this.activeFolder = id; this.activeLabel = null; this.search = ''; this.selectedId = null; this.checked = []; if (matchMedia('(max-width:1024px)').matches) this.sidebarOpen = false; },
+    selectLabel(id) { this.activeLabel = id; this.search = ''; this.selectedId = null; this.checked = []; if (matchMedia('(max-width:1024px)').matches) this.sidebarOpen = false; },
+    setTab(t) { this.activeTab = t; this.selectedId = null; this.checked = []; },
+    openMail(m) { this.selectedId = m.id; m.unread = false; this.replyText = ''; var self = this; this.$nextTick(function () { if (self.$refs.detailPane) self.$refs.detailPane.scrollTop = 0; }); },
+    toggleStar(m) { m.starred = !m.starred; },
+    toggleAll(on) { this.checked = on ? this.filteredMails.map(function (m) { return m.id; }) : []; },
+    archiveMail(m) { var prior = m.folder; m.folder = 'archive'; m.unread = false; this.checked = this.checked.filter(function (id) { return id !== m.id; }); if (this.selectedId === m.id) this.selectedId = null; this.toast('ok', 'Conversation archived.', { label: 'Undo', fn: function () { m.folder = prior; } }); },
+    deleteMail(m) {
+      var self = this;
+      if (m.folder === 'trash') { this.askConfirm({ title: 'Delete permanently?', message: '“' + m.subject + '” will be removed forever. There is no undo for this one.', label: 'Delete forever', onConfirm: function () { self.mails = self.mails.filter(function (x) { return x.id !== m.id; }); self.checked = self.checked.filter(function (id) { return id !== m.id; }); if (self.selectedId === m.id) self.selectedId = null; self.toast('danger', 'Message permanently deleted.'); } }); return; }
+      var prior = m.folder; m.folder = 'trash'; m.unread = false; this.checked = this.checked.filter(function (id) { return id !== m.id; }); if (this.selectedId === m.id) this.selectedId = null;
+      this.toast('warn', 'Moved to Trash.', { label: 'Undo', fn: function () { m.folder = prior; } });
+    },
+    restoreMail(m) { m.folder = 'inbox'; this.toast('ok', 'Restored to Inbox.'); },
+    bulkArchive() {
+      var ids = this.checked.slice(); var moved = this.mails.filter(function (m) { return ids.indexOf(m.id) !== -1; }).map(function (m) { return { m: m, prior: m.folder }; });
+      moved.forEach(function (x) { x.m.folder = 'archive'; x.m.unread = false; });
+      if (ids.indexOf(this.selectedId) !== -1) this.selectedId = null; this.checked = [];
+      this.toast('ok', moved.length + (moved.length === 1 ? ' conversation archived.' : ' conversations archived.'), { label: 'Undo', fn: function () { moved.forEach(function (x) { x.m.folder = x.prior; }); } });
+    },
+    bulkDelete() {
+      var self = this, ids = this.checked.slice(), n = ids.length;
+      if (this.activeFolder === 'trash') { this.askConfirm({ title: 'Delete ' + n + ' forever?', message: 'These conversations will be removed permanently. This cannot be undone.', label: 'Delete forever', onConfirm: function () { self.mails = self.mails.filter(function (m) { return ids.indexOf(m.id) === -1; }); if (ids.indexOf(self.selectedId) !== -1) self.selectedId = null; self.checked = []; self.toast('danger', n + ' messages permanently deleted.'); } }); return; }
+      var moved = this.mails.filter(function (m) { return ids.indexOf(m.id) !== -1; }).map(function (m) { return { m: m, prior: m.folder }; });
+      moved.forEach(function (x) { x.m.folder = 'trash'; x.m.unread = false; });
+      if (ids.indexOf(this.selectedId) !== -1) this.selectedId = null; this.checked = [];
+      this.toast('warn', n + (n === 1 ? ' conversation moved to Trash.' : ' conversations moved to Trash.'), { label: 'Undo', fn: function () { moved.forEach(function (x) { x.m.folder = x.prior; }); } });
+    },
+    refresh() { if (this.refreshing) return; this.refreshing = true; var self = this; setTimeout(function () { self.refreshing = false; self.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); self.toast('ok', 'Inbox is up to date. No new mail.'); }, 800); },
+    downloadAtt(a) { this.toast('info', 'Downloading ' + a.name + '…'); },
+    focusReply() { var self = this; this.$nextTick(function () { if (self.$refs.replyBox) self.$refs.replyBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (self.$refs.replyInput) self.$refs.replyInput.focus({ preventScroll: true }); }); },
+    escHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); },
+    toParas(s) { var self = this; return s.split(/\n+/).filter(Boolean).map(function (p) { return '<p>' + self.escHtml(p) + '</p>'; }).join(''); },
+    sendReply() {
+      var m = this.selectedMail; if (!m) return;
+      var text = this.replyText.trim(); if (!text) { this.toast('warn', 'Write a reply first. The box is empty.'); this.focusReply(); return; }
+      this.mails.push({ id: ++this._uid, folder: 'sent', tab: 'primary', tag: m.tag, unread: false, starred: false, from: ME, to: this.replyEmail(m), time: 'Just now', ts: Date.now(), subject: 'Re: ' + m.subject, preview: text.slice(0, 90), attachments: [], body: this.toParas(text) + SIG });
+      this.replyText = ''; this.toast('ok', 'Reply sent to ' + this.replyName(m) + '.');
+    },
+    openCompose() { this.editingDraftId = null; this.composeForm = { to: '', subject: '', tag: 'work', body: '' }; this.showCompose = true; if (matchMedia('(max-width:1024px)').matches) this.sidebarOpen = false; },
+    editDraft(m) {
+      this.editingDraftId = m.id;
+      var plain = m.body.replace(/<div class="signature"[\s\S]*$/, '').replace(/<\/p>/g, '\n').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+      this.composeForm = { to: m.to || '', subject: m.subject, tag: m.tag, body: plain }; this.showCompose = true;
+    },
+    sendCompose() {
+      var f = this.composeForm;
+      if (!f.to.trim() || f.to.indexOf('@') === -1) { this.toast('danger', 'Enter a valid recipient address.'); document.getElementById('cm-to').focus(); return; }
+      if (this.editingDraftId) { var did = this.editingDraftId; this.mails = this.mails.filter(function (m) { return m.id !== did; }); if (this.selectedId === did) this.selectedId = null; }
+      var subject = f.subject.trim() || '(no subject)';
+      this.mails.push({ id: ++this._uid, folder: 'sent', tab: 'primary', tag: f.tag, unread: false, starred: false, from: ME, to: f.to.trim(), time: 'Just now', ts: Date.now(), subject: subject, preview: (f.body.trim() || '(empty message)').slice(0, 90), attachments: [], body: this.toParas(f.body.trim() || '(empty message)') + SIG });
+      this.showCompose = false; this.editingDraftId = null; this.toast('ok', 'Message sent to ' + f.to.trim() + '.');
+    },
+    saveDraft() {
+      var f = this.composeForm, subject = f.subject.trim() || '(no subject)', preview = (f.body.trim() || '(empty draft)').slice(0, 90);
+      var body = this.toParas(f.body.trim() || '(empty draft)') + SIG;
+      if (this.editingDraftId) { var d = this.mails.find(function (m) { return m.id === this.editingDraftId; }, this); if (d) { d.to = f.to.trim(); d.subject = subject; d.tag = f.tag; d.preview = preview; d.body = body; d.ts = Date.now(); d.time = 'Just now'; } }
+      else { this.mails.push({ id: ++this._uid, folder: 'drafts', tab: 'primary', tag: f.tag, unread: false, starred: false, from: ME, to: f.to.trim(), time: 'Just now', ts: Date.now(), subject: subject, preview: preview, attachments: [], body: body }); }
+      this.showCompose = false; this.editingDraftId = null; this.toast('info', 'Draft saved to Drafts.');
+    },
+    toast(type, msg, action) {
+      var id = ++this._uid, self = this;
+      this.toasts.push({ id: id, type: type, msg: msg, action: action || null }); if (this.toasts.length > 4) this.toasts.shift();
+      setTimeout(function () { self.dismissToast(id); }, 3000);
+      /* a popover opened later sits above an open modal dialog, so toasts stay visible over dialogs */
+      this.$nextTick(function () { var p = document.getElementById('toasts'); try { if (document.querySelector('dialog[open]') && p.matches(':popover-open')) p.hidePopover(); if (!p.matches(':popover-open')) p.showPopover(); } catch (e) {} });
+    },
+    dismissToast(id) { this.toasts = this.toasts.filter(function (t) { return t.id !== id; }); },
+    runToastAction(t) { if (t.action && t.action.fn) t.action.fn(); this.dismissToast(t.id); },
+    askConfirm(opts) { this.confirmDialog = { open: true, title: opts.title, message: opts.message, label: opts.label || 'Confirm', onConfirm: opts.onConfirm || null }; },
+    doConfirm() { var fn = this.confirmDialog.onConfirm; this.confirmDialog.open = false; if (fn) fn(); },
+    openComponents(tab) { if (tab) this.compTab = tab; this.showComponents = true; },
+    compTabNext(dir) { var o = this.compTabs.map(function (t) { return t.id; }); var i = o.indexOf(this.compTab); this.compTab = o[(i + dir + o.length) % o.length]; },
+    markAllRead() { this.notifs.forEach(function (n) { n.unread = false; }); },
+    openNotif(n, el) {
+      n.unread = false; this.closeMenu(el);
+      if (n.mailId) { var m = this.mails.find(function (x) { return x.id === n.mailId; }); if (m) { this.activeFolder = m.folder === 'starred' ? 'inbox' : m.folder; this.activeLabel = null; this.search = ''; this.activeTab = m.tab; this.openMail(m); } }
+      else if (n.action === 'account') { this.showAccount = true; }
+    },
+    signOut() { var self = this; this.askConfirm({ title: 'Sign out?', message: 'You can sign back in any time. This demo keeps your mailbox right where you left it.', label: 'Sign out', onConfirm: function () { self.toast('info', 'Signed out. Refresh the page to sign back in.'); } }); },
+    submitForm() { if (!this.form.name.trim()) { this.toast('warn', 'Display name is required.'); return; } this.toast('ok', 'Preferences saved for ' + this.form.name.trim() + '.'); },
+    resetForm() { this.form = formDefaults(); this.toast('info', 'Form reset to defaults.'); },
+    nudgeList(d) { if (window.dividerCtl) window.dividerCtl.nudge(d); },
+    resetListSize() { if (window.dividerCtl) window.dividerCtl.reset(); },
+    handleEscape() {
+      /* open dialogs and menus close themselves on Escape; this covers what the browser does not */
+      if (document.querySelector('dialog[open]')) return;
+      if (matchMedia('(max-width:768px)').matches && this.selectedId !== null) { this.selectedId = null; return; }
+      if (matchMedia('(max-width:1024px)').matches && this.sidebarOpen) { this.sidebarOpen = false; }
+    },
+    handleKey(e) {
+      if (e.key === 'Escape') {
+        var ae = document.activeElement;
+        if (ae === this.$refs.globalSearch && this.search) { this.search = ''; return; }
+        if (ae === this.$refs.filterInput && this.filter) { this.filter = ''; return; }
+        this.handleEscape(); return;
+      }
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (typing) return;
+      if (t && t.closest && t.closest('[role="separator"]')) return;   /* the divider keeps its own arrow keys */
+      var overlay = document.querySelector('dialog[open]');
+      if (e.key === '/' && !overlay) { e.preventDefault(); var g = this.$refs.globalSearch; if (g && g.offsetParent) g.focus(); else if (this.$refs.filterInput) this.$refs.filterInput.focus(); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !overlay) {
+        var list = this.filteredMails; if (!list.length) return; e.preventDefault();
+        var dir = e.key === 'ArrowDown' ? 1 : -1, id = this.selectedId, i = list.findIndex(function (m) { return m.id === id; });
+        i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, i + dir));
+        var m = list[i]; this.openMail(m);
+        this.$nextTick(function () { var el = document.querySelector('[data-mid="' + m.id + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); });
+      }
+    }
+  };
+}
+</script>
+</body>
+</html>

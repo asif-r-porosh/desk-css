@@ -18,11 +18,17 @@
     <details class="dropdown end">
       <summary aria-label="Accent color">&#xF03D8;</summary>
       <ul id="accent-menu">
-        <li><button type="button" data-accent="">Blue (default)</button></li>
-        <li><button type="button" data-accent="green">Green</button></li>
-        <li><button type="button" data-accent="teal">Teal</button></li>
-        <li><button type="button" data-accent="purple">Purple</button></li>
+        <li><button type="button" data-accent="">ForestGreen (default)</button></li>
+        <li><button type="button" data-accent="royalblue">RoyalBlue</button></li>
+        <li><button type="button" data-accent="slateblue">SlateBlue</button></li>
+        <li><button type="button" data-accent="slategrey">SlateGrey</button></li>
+        <li><button type="button" data-accent="seagreen">MediumSeaGreen</button></li>
+        <li><button type="button" data-accent="indigo">Indigo</button></li>
+        <li><button type="button" data-accent="darkred">DarkRed</button></li>
+        <li><button type="button" data-accent="firebrick">FireBrick</button></li>
         <li><button type="button" data-accent="orange">Orange</button></li>
+        <li><button type="button" data-accent="black">Black</button></li>
+        <li><button type="button" id="paper-btn" aria-pressed="false">Paper look</button></li>
       </ul>
     </details>
     <button class="ghost icon" id="density-btn" aria-label="Toggle compact density" data-tip="Compact">&#xF0278;</button>
@@ -64,8 +70,8 @@
       <h1>desk.css</h1>
       <p class="text-lg muted">A lean CSS library for everyday tools. Plain HTML looks right with no classes; a short list of classes covers the rest. Sized for laptops, works on phones, no JavaScript needed.</p>
       <div class="grid cols-3">
-        <div class="stat"><span class="label">Library, gzipped</span><span class="value">7 KB</span><span class="delta">28 KB minified</span></div>
-        <div class="stat"><span class="label">Fonts loaded on a typical page</span><span class="value">28 KB</span><span class="delta">Hanken Grotesk 450 + 600; italic +14 KB, mono +11 KB when used</span></div>
+        <div class="stat"><span class="label">Library, gzipped</span><span class="value">10 KB</span><span class="delta">45 KB minified</span></div>
+        <div class="stat"><span class="label">Fonts loaded on a typical page</span><span class="value">44 KB</span><span class="delta">IBM Plex Sans 400 + 600; 500 +22 KB, italic +23 KB, mono +17 KB when used</span></div>
         <div class="stat"><span class="label">Icons, optional</span><span class="value">170</span><span class="delta">11 KB, embedded</span></div>
       </div>
 
@@ -101,24 +107,49 @@
     <!-- SETTINGS -->
     <section id="settings">
       <h2>Page settings</h2>
-      <p>Three attributes on <code>&lt;html&gt;</code> control the whole page. Leave one out to get its default. The buttons in the top bar change them on this page.</p>
+      <p>Four attributes on <code>&lt;html&gt;</code> control the whole page. Leave one out to get its default. The buttons in the top bar change them on this page.</p>
       <div class="table-wrap" tabindex="0">
         <table>
           <thead><tr><th>Attribute</th><th>Values</th><th>Default</th></tr></thead>
           <tbody>
             <tr><td><code>data-theme</code></td><td><code>light</code>, <code>dark</code></td><td>Follows the system setting</td></tr>
-            <tr><td><code>data-density</code></td><td><code>normal</code>, <code>compact</code></td><td><code>normal</code>: 16px text, 40px controls. <code>compact</code>: 14px text, 32px controls.</td></tr>
-            <tr><td><code>data-accent</code></td><td><code>green</code>, <code>teal</code>, <code>purple</code> or <code>orange</code></td><td>Blue</td></tr>
+            <tr><td><code>data-density</code></td><td><code>normal</code>, <code>compact</code></td><td><code>normal</code>: 16px text, 40px controls (touch size). <code>compact</code>: 14px text, 32px controls.</td></tr>
+            <tr><td><code>data-accent</code></td><td><code>royalblue</code>, <code>slateblue</code>, <code>slategrey</code>, <code>seagreen</code>, <code>indigo</code>, <code>forestgreen</code>, <code>darkred</code>, <code>firebrick</code>, <code>orange</code> or <code>black</code></td><td><code>forestgreen</code></td></tr>
+            <tr><td><code>data-paper</code></td><td>present or absent</td><td>Absent. Present: warm matte paper neutrals, flat shadows and a fine grain.</td></tr>
           </tbody>
         </table>
       </div>
       <script type="text/plain" data-code>
-<html lang="en" data-theme="dark" data-density="compact" data-accent="teal">
+<html lang="en" data-theme="dark" data-density="compact" data-accent="indigo" data-paper>
 </script>
       <p>Any accent color works without a preset. Set it once; links, primary buttons, focus rings, checkboxes, switches, sliders, progress bars, active tabs and tints follow. Button text turns black or white to suit the color.</p>
       <script type="text/plain" data-code>
-:root { --accent: #198038; }
+:root { --accent: #c2410c; }
 </script>
+      <h3 id="accents">Accent presets</h3>
+      <p>Ten presets, named after the CSS colors they start from. Each one sets the fill in light and dark mode, the text on the fill, the accent used as text, the hover fill and the top bar, so every pair passes WCAG AA (4.5:1). Light mode keeps the named color as the fill wherever white or black text already reaches 4.5:1. Two are adjusted: SlateGrey and ForestGreen are slightly darker so white text passes. Dark mode lightens every fill so it reads on a dark surface.</p>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead><tr><th>data-accent</th><th>Named color</th><th>Light fill</th><th>Text on fill</th><th>Dark fill</th><th>Fill + text, light</th><th>Fill + text, dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>royalblue</code></td><td><code>#4169E1</code> as given</td><td><code>#4169E1</code></td><td>white</td><td><code>#6492FF</code></td><td class="num">4.85</td><td class="num">6.34</td></tr>
+            <tr><td><code>slateblue</code></td><td><code>#6A5ACD</code> as given</td><td><code>#6A5ACD</code></td><td>white</td><td><code>#9387FE</code></td><td class="num">5.31</td><td class="num">6.38</td></tr>
+            <tr><td><code>slategrey</code></td><td><code>#708090</code> adjusted</td><td><code>#687888</code></td><td>white</td><td><code>#8898A9</code></td><td class="num">4.53</td><td class="num">6.35</td></tr>
+            <tr><td><code>seagreen</code></td><td><code>#3CB371</code> as given</td><td><code>#3CB371</code></td><td>near black</td><td><code>#3CB371</code></td><td class="num">7.04</td><td class="num">7.04</td></tr>
+            <tr><td><code>indigo</code></td><td><code>#4B0082</code> as given</td><td><code>#4B0082</code></td><td>white</td><td><code>#B17CF7</code></td><td class="num">12.95</td><td class="num">6.33</td></tr>
+            <tr><td><code>forestgreen</code></td><td><code>#228B22</code> adjusted</td><td><code>#1E891F</code></td><td>white</td><td><code>#47AA44</code></td><td class="num">4.51</td><td class="num">6.38</td></tr>
+            <tr><td><code>darkred</code></td><td><code>#8B0000</code> as given</td><td><code>#8B0000</code></td><td>white</td><td><code>#F06E5D</code></td><td class="num">10.01</td><td class="num">6.35</td></tr>
+            <tr><td><code>firebrick</code></td><td><code>#B22222</code> as given</td><td><code>#B22222</code></td><td>white</td><td><code>#F9685E</code></td><td class="num">6.68</td><td class="num">6.41</td></tr>
+            <tr><td><code>orange</code></td><td><code>#FFA500</code> as given</td><td><code>#FFA500</code></td><td>near black</td><td><code>#FFA500</code></td><td class="num">9.51</td><td class="num">9.51</td></tr>
+            <tr><td><code>black</code></td><td><code>#000000</code> as given</td><td><code>#000000</code></td><td>white</td><td><code>#E6E8EA</code></td><td class="num">21.00</td><td class="num">15.28</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The accent as text (links, the active tab, tinted buttons) is darkened in light mode for RoyalBlue, SlateBlue, SlateGrey, MediumSeaGreen, ForestGreen and Orange, so it passes 4.5:1 on the surface and on the accent tint. On Black, the dark-mode fill is a near white, because a black fill cannot show on a dark surface.</p>
+
+      <h3 id="paper">Paper look</h3>
+      <p>Add <code>data-paper</code> to <code>&lt;html&gt;</code> for a matte, printed feel: warm neutrals with no pure white or black, flat low shadows, and a fine grain from one tiny inline SVG (no image file). It changes only the neutrals, the shadows and the grain, so it works with every accent and in light and dark mode. The grain is one fixed layer that ignores the pointer, and it is hidden when printing.</p>
+
       <div class="alert info"><span>&#xF02FC;</span><div>Status colors (ok, warn, danger, info) and the greys never follow the accent, so a failed item never looks like a healthy one.</div></div>
     </section>
 
@@ -130,7 +161,7 @@
       <h3>Text</h3>
       <div class="card" data-example>
         <h4>Delivery report summary</h4>
-        <p>Body text is Hanken Grotesk at weight 450. <strong>Strong is 600.</strong> <a href="#elements">Links</a> are underlined softly. <mark>Marked</mark>, <small>small</small>, <abbr title="Delivery report">DLR</abbr>, <code>submit_sm</code>, <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p>
+        <p>Body text is IBM Plex Sans at weight 400. <strong>Strong is 600.</strong> <a href="#elements">Links</a> are underlined softly. <mark>Marked</mark>, <small>small</small>, <abbr title="Delivery report">DLR</abbr>, <code>submit_sm</code>, <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p>
         <ul>
           <li>Unordered item</li>
           <li>Second item</li>
@@ -145,16 +176,18 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
       </div>
 
       <h3>Table</h3>
-      <div class="card" data-example>
-        <table>
-          <thead><tr><th>Route</th><th>Operator</th><th class="num">TPS</th></tr></thead>
-          <tbody>
-            <tr><td>OA-01</td><td>Operator A</td><td class="num">1,200</td></tr>
-            <tr><td>OC-01</td><td>Operator C</td><td class="num">1,000</td></tr>
-          </tbody>
-        </table>
+      <div data-example>
+        <div class="table-wrap" tabindex="0">
+          <table>
+            <thead><tr><th>Route</th><th>Operator</th><th class="num">TPS</th></tr></thead>
+            <tbody>
+              <tr><td>OA-01</td><td>Operator A</td><td class="num">1,200</td></tr>
+              <tr><td>OC-01</td><td>Operator C</td><td class="num">1,000</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-      <p class="text-sm muted"><code>.num</code> right-aligns numbers. Digits are equal width by default, so columns line up.</p>
+      <p class="text-sm muted"><code>.num</code> right-aligns numbers. Digits are equal width by default, so columns line up. A table always sits in <code>.table-wrap</code>, which scrolls sideways on a narrow screen instead of widening the page.</p>
 
       <h3>Form controls</h3>
       <div class="card" data-example>
@@ -668,9 +701,9 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
     <!-- TOKENS -->
     <section id="tokens">
       <h2>Tokens</h2>
-      <p>Every value is a CSS variable. Any of them can be overridden on <code>:root</code> in project CSS. Values with two colors are the light and dark versions.</p>
+      <p>Every value is a CSS variable. Any of them can be overridden on <code>:root</code> in project CSS. Values with two colors are the light and dark versions. Five primitives drive the rest: <code>--u</code> (the base unit), <code>--ui-scale</code>, <code>--density</code>, <code>--radius-factor</code> and <code>--fs-base</code>. Spacing, radii, control heights, the type scale and the app chrome are all derived from them, so changing one moves everything built on it.</p>
       <script type="text/plain" data-code>
-:root { --r: 2px; --side: 13rem; --font-sans: "Inter", system-ui, sans-serif; }
+:root { --u: .3rem; --radius-factor: 2; --side: 13rem; }
 </script>
       <div class="table-wrap sticky" tabindex="0">
         <table class="compact">
@@ -800,14 +833,14 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
     <section id="limits">
       <h2>Rules and limits</h2>
       <h3>Browser support</h3>
-      <p>Target: the latest stable release of Chrome, Edge, Firefox and Safari, and the release before it. Anything two or more releases behind is not supported. Tested: Chromium 153 (the engine behind Chrome and Edge), Firefox 159 and Safari 26.6 on macOS. A real phone is not covered.</p>
+      <p>Target: the latest stable release of Chrome, Edge, Firefox and Safari, and the release before it. Anything two or more releases behind is not supported. Tested: Chrome 158, Firefox 160 and Safari 27.2 on macOS, plus Chromium 153 (the engine behind Chrome and Edge) for the accessibility matrix. A real phone is not covered.</p>
       <ul>
         <li>Technical floor, not a support promise: the stylesheet needs Chrome or Edge 125, Firefox 128, Safari 18. These versions set the floor through <code>light-dark()</code> and relative colors; <code>:has()</code>, cascade layers, popover and <code>color-mix()</code> are older.</li>
         <li>Opening dialogs with <code>commandfor</code> needs Chrome or Edge 135, Firefox 144, Safari 26.2. Older browsers ignore those buttons; <code>showModal()</code> in script still works.</li>
         <li>Small details fall back quietly: <code>accent-color</code> before Safari 26.2, <code>scrollbar-width</code> before Safari 18.2, <code>text-wrap: balance</code>, and <code>contrast-color()</code> (button text is white without it).</li>
       </ul>
       <h3>Right-to-left</h3>
-      <p>Spacing, borders, alignment, dropdowns and the phone drawer use logical properties, so <code>dir="rtl"</code> on <code>&lt;html&gt;</code> mirrors the layout. Code stays left-to-right. <code>.text-left</code> and <code>.text-right</code> stay literal. The templates have their own physical CSS and are not mirrored.</p>
+      <p>Spacing, borders, alignment, dropdowns and the phone drawer use logical properties, so <code>dir="rtl"</code> on <code>&lt;html&gt;</code> mirrors the layout. Code stays left-to-right. <code>.text-left</code> and <code>.text-right</code> stay literal. The inbox demo has its own physical CSS and is not mirrored.</p>
       <h3>Deliberately left out</h3>
       <ul>
         <li>A 12-column grid. <code>.grid</code> and <code>.cols-N</code> cover real layouts without breakpoint classes.</li>
@@ -818,7 +851,7 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
       <h3>How overrides work</h3>
       <p>The library lives in <code>@layer desk</code>. Project CSS written outside a layer always wins. Change a token on <code>:root</code> to restyle everything that uses it; target a class to change one component.</p>
       <h3>Licenses</h3>
-      <p>desk.css itself is released under the MIT License. The bundled fonts and icons keep their own licenses, included in <code>dist/fonts/</code>: Hanken Grotesk and JetBrains Mono under the SIL Open Font License 1.1, Material Design Icons under Apache 2.0 (with the Pictogrammers notice), and Nerd Fonts Symbols, the source of the icon glyphs, under MIT.</p>
+      <p>desk.css itself is released under the MIT License. The bundled fonts and icons keep their own licenses, included in <code>dist/fonts/</code>: IBM Plex Sans and IBM Plex Mono under the SIL Open Font License 1.1 (IBM's own files, unchanged), Material Design Icons under Apache 2.0 (with the Pictogrammers notice), and Nerd Fonts Symbols, the source of the icon glyphs, under MIT.</p>
     </section>
   </main>
 </div>
@@ -852,10 +885,11 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
   document.querySelectorAll('script[data-code]').forEach(t => t.replaceWith(codeBlock(t.textContent)));
 
   // token table, read from the live stylesheet
-  const tokens = ['--font-sans','--font-serif','--font-mono','--w-normal','--w-bold','--fs-xs','--fs-sm','--fs-md','--fs-lg','--fs-xl','--fs-2xl','--lh','--lh-tight',
-    '--s-1','--s-2','--s-3','--s-4','--s-5','--s-6','--s-7','--r-sm','--r','--r-lg','--h-control','--h-topbar','--side','--container',
-    '--bg','--bg-2','--bg-3','--fg','--fg-2','--fg-3','--line','--line-2','--accent','--accent-fill','--accent-ink','--accent-bg','--accent-on',
-    '--ok','--ok-bg','--warn','--warn-bg','--danger','--danger-bg','--info','--info-bg','--mark','--shadow','--backdrop'];
+  const tokens = ['--u','--ui-scale','--density','--radius-factor','--fs-base',
+    '--font-sans','--font-serif','--font-mono','--w-normal','--w-medium','--w-bold','--fs-xs','--fs-sm','--fs-md','--fs-lg','--fs-xl','--fs-2xl','--fs-3xl','--lh','--lh-tight',
+    '--s-1','--s-2','--s-3','--s-4','--s-5','--s-6','--s-7','--r-sm','--r','--r-lg','--h-control','--h-control-sm','--h-control-lg','--h-topbar','--side','--container',
+    '--bg','--bg-raised','--bg-2','--bg-3','--bg-overlay','--fg','--fg-2','--fg-3','--fg-off','--line','--line-2','--line-subtle','--accent','--accent-fill','--accent-ink','--accent-hover','--accent-bg','--accent-on','--bar-bg','--bar-fg',
+    '--secondary','--secondary-bg','--ok','--ok-bg','--warn','--warn-bg','--danger','--danger-bg','--info','--info-bg','--mark','--shadow-sm','--shadow-md','--shadow-lg','--shadow-xl','--backdrop','--focus-ring'];
   function fillTokens() {
     const cs = getComputedStyle(root);
     $('token-rows').innerHTML = tokens.map(t => {
@@ -886,7 +920,14 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
       scrollBy(0, n.top + frac * n.height - line);
     }
   });
-  document.querySelectorAll('#accent-menu button').forEach(b => b.addEventListener('click', () => {
+  $('paper-btn').addEventListener('click', e => {
+    const on = !root.hasAttribute('data-paper');
+    if (on) root.setAttribute('data-paper', ''); else root.removeAttribute('data-paper');
+    e.currentTarget.setAttribute('aria-pressed', on);
+    e.currentTarget.classList.toggle('primary', on);
+    fillTokens();
+  });
+  document.querySelectorAll('#accent-menu button[data-accent]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.accent) root.dataset.accent = b.dataset.accent; else delete root.dataset.accent;
     b.closest('details').open = false;
     fillTokens();

@@ -8,17 +8,17 @@ Usage:
       refreshes the icon cheat sheet in docs.html (and templates/showcase.html
       when present). Needs only Python 3.
 
-  python3 tools/build.py --fonts <fonts-dir> [<symbols-nerd-font.ttf>]
-      Same, after re-subsetting the fonts first (needs fonttools and brotli):
-        - Hanken Grotesk 450, 450 italic and 600, and JetBrains Mono 450 -> dist/fonts/
-      With the Symbols Nerd Font file as the second argument, the icons are
-      rebuilt too:
+  python3 tools/build.py --plex <sans-package> <mono-package>
+      Same, after copying the IBM Plex web fonts into dist/fonts/ unchanged
+      (byte for byte: the licence reserves the name "Plex", so the files must not be
+      subset or re-encoded). <sans-package> and <mono-package> are the unpacked npm
+      packages @ibm/plex-sans and @ibm/plex-mono (the folders named "package").
+      Copies the Latin and extended-Latin files named by PLEX_SANS, PLEX_MONO and PLEX_SLICES, and the licence.
+
+  python3 tools/build.py --icons <symbols-nerd-font.ttf>
+      Same, after rebuilding the icon font (needs fonttools and brotli):
         - the icons listed in tools/icons.txt -> src/desk-icons.woff2
         - dist/icons.json (name -> code)
-      <fonts-dir> holds the variable font files, under these names:
-        HankenGrotesk[wght].ttf, HankenGrotesk-Italic[wght].ttf, JetBrainsMono[wght].ttf
-      (from https://github.com/google/fonts, folders ofl/hankengrotesk and ofl/jetbrainsmono).
-      The weights are pinned to fixed values and the glyphs cut down to Latin.
 
 Sources: src/desk.css (hand-edited), src/desk.icons.css (template), src/desk-icons.woff2,
 src/DESK.md and src/check.py (the guide and checker for coding agents, copied as they are).
@@ -36,28 +36,18 @@ SRC = os.path.join(ROOT, "src")
 DIST = os.path.join(ROOT, "dist")
 EMBED_LIMIT = 30 * 1024
 
-TEXT_RANGE = (
-    "U+0000-00FF,U+0100-017F,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,"
-    "U+2000-206F,U+20A0-20CF,U+2100-215F,U+2190-21FF,U+2212,U+2215,"
-    "U+2264-2265,U+2713,U+FEFF,U+FFFD"
-)
-
 LAYOUT_FEATURES = "kern,liga,ccmp,locl,mark,mkmk,tnum,case"
 
-TEXT_FONTS = [
-    # (source file, weight, output name)
-    ("HankenGrotesk[wght].ttf", 450, "hanken-grotesk-450"),
-    ("HankenGrotesk-Italic[wght].ttf", 450, "hanken-grotesk-450i"),
-    ("HankenGrotesk[wght].ttf", 600, "hanken-grotesk-600"),
-    ("JetBrainsMono[wght].ttf", 450, "jetbrains-mono-450"),
-]
+PLEX_SANS = ["Regular", "Italic", "Medium", "SemiBold"]
+PLEX_MONO = ["Regular"]
+PLEX_SLICES = ["Latin1", "Latin2"]   # Latin1: basic Latin and common punctuation. Latin2: extended Latin, loaded only when a page needs it.
 
 
 # ---------- fonts (optional step) ----------
 
 def need_tools():
     if not shutil.which("pyftsubset"):
-        sys.exit("pyftsubset not found. Fonts and icons need fonttools and brotli: pip install fonttools brotli")
+        sys.exit("pyftsubset not found. The icon font needs fonttools and brotli: pip install fonttools brotli")
 
 
 def read_text(path):
@@ -100,27 +90,25 @@ def read_icons():
     return icons
 
 
-def build_fonts(fonts_dir):
-    from fontTools.ttLib import TTFont
-
+def copy_plex(sans_pkg, mono_pkg):
     fonts = os.path.join(DIST, "fonts")
     os.makedirs(fonts, exist_ok=True)
-
-    import tempfile
-    from fontTools.varLib import instancer
-
-    with tempfile.TemporaryDirectory() as tmp:
-        for src, weight, out in TEXT_FONTS:
-            path = os.path.join(fonts_dir, src)
-            if not os.path.exists(path):
-                sys.exit(f"missing {path}")
-            font = TTFont(path)
-            pinned = {a.axisTag: a.defaultValue for a in font["fvar"].axes}
-            pinned["wght"] = weight
-            static = os.path.join(tmp, out + ".ttf")
-            instancer.instantiateVariableFont(font, pinned).save(static)
-            subset(static, os.path.join(fonts, out + ".woff2"), unicodes=TEXT_RANGE)
-    print(f"fonts: {len(TEXT_FONTS)} text fonts")
+    count = 0
+    for pkg, family, styles in ((sans_pkg, "IBMPlexSans", PLEX_SANS), (mono_pkg, "IBMPlexMono", PLEX_MONO)):
+        folder = os.path.join(pkg, "fonts", "split", "woff2")
+        for style in styles:
+            for sl in PLEX_SLICES:
+                name = f"{family}-{style}-{sl}.woff2"
+                src = os.path.join(folder, name)
+                if not os.path.exists(src):
+                    sys.exit(f"missing {src}")
+                shutil.copyfile(src, os.path.join(fonts, name))
+                count += 1
+    licence = os.path.join(sans_pkg, "LICENSE.txt")
+    if not os.path.exists(licence):
+        sys.exit(f"missing {licence}")
+    shutil.copyfile(licence, os.path.join(fonts, "LICENSE-IBM-Plex.txt"))
+    print(f"fonts: {count} IBM Plex files, copied unchanged")
 
 
 def build_icons(symbols):
@@ -230,13 +218,11 @@ def report():
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] == "--fonts":
-        if len(args) not in (2, 3):
-            sys.exit(__doc__)
+    if args and args[0] == "--plex" and len(args) == 3:
+        copy_plex(args[1], args[2])
+    elif args and args[0] == "--icons" and len(args) == 2:
         need_tools()
-        build_fonts(args[1])
-        if len(args) == 3:
-            build_icons(args[2])
+        build_icons(args[1])
     elif args:
         sys.exit(__doc__)
     build_css()

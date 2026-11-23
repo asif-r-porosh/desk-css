@@ -1,6 +1,6 @@
 # desk.css: guide for coding agents
 
-desk.css is a small CSS library for internal tools: dashboards, forms, tables, admin pages.
+desk.css is a small CSS library for internal tools: dashboards, forms, tables, admin pages, inboxes. Spacing, radii, control heights and type all derive from one base unit.
 Plain HTML elements are already styled. Add a class only to pick a variant or a layout.
 There is no JavaScript and no build step. These rules are the same for every agent and every model.
 
@@ -19,7 +19,7 @@ There is no JavaScript and no build step. These rules are the same for every age
 Copy these from `dist/` into the project, side by side:
 
 - `desk.min.css`: the library. Required.
-- `desk.icons.min.css` and `fonts/`: icons and fonts. Optional but expected. The fonts load from `fonts/` next to the CSS.
+- `desk.icons.min.css` and `fonts/`: icons and fonts (IBM Plex Sans and Mono, IBM's own files). Optional but expected. The fonts load from `fonts/` next to the CSS.
 - `icons.json`, `check.py`: for the agent only. Not needed on the server.
 
 ## Minimal page
@@ -46,15 +46,18 @@ Copy these from `dist/` into the project, side by side:
 
 ## Page settings
 
-Three optional attributes on `<html>`. Leave one out for its default.
+Four optional attributes on `<html>`. Leave one out for its default.
 
 | Attribute | Values | Default |
 | --- | --- | --- |
 | `data-theme` | `light`, `dark` | follows the system |
-| `data-density` | `normal`, `compact` | `normal` |
-| `data-accent` | `green`, `teal`, `purple`, `orange` | blue |
+| `data-density` | `compact` | touch size: 16px text, 40px controls (`compact`: 14px text, 32px controls) |
+| `data-accent` | `royalblue`, `slateblue`, `slategrey`, `seagreen`, `indigo`, `forestgreen`, `darkred`, `firebrick`, `orange`, `black` | `forestgreen` |
+| `data-paper` | present or absent | absent |
 
-Any other accent: `:root { --accent: #198038; }`. Status colors never follow the accent.
+Each accent preset carries its own light and dark fill, the text on it, the accent as text, and the top bar colors, all at WCAG AA (4.5:1). `data-paper` adds warm matte neutrals, flat shadows and a fine grain; it works with every accent.
+
+Any other accent: `:root { --accent: #c2410c; }` (set it once; the text on it, the ink and the tint are derived). Status colors never follow the accent.
 
 ## Icons
 
@@ -82,8 +85,8 @@ An icon is one private-use character typed into text. It takes the size and colo
 <button class="primary" aria-busy="true">Saving</button>
 ```
 
-- Tones: `.primary .danger .ok .warn .info`.
-- Shapes: `.ghost .link .icon .block`. Sizes: `.sm .lg`.
+- Tones: `.primary .secondary .danger .ok .warn .info`.
+- Shapes: `.ghost .link .icon .block`. Sizes: `.sm .lg`. A tone plus `.ghost` gives a text-colored button with no fill: `class="ghost danger"`.
 - Loading: `aria-busy="true"`. Disabled: the `disabled` attribute.
 - `.group` joins controls into one bar:
 
@@ -95,7 +98,7 @@ An icon is one private-use character typed into text. It takes the size and colo
 </div>
 ```
 
-A `.group` of buttons is a segmented control. The pressed one carries `aria-pressed="true"` (or `aria-current` for a view switch) and is filled with the accent:
+A `.group` of buttons is a segmented control. The pressed one carries `aria-pressed="true"` (or `aria-current` for a view switch) and is tinted and underlined with the accent:
 
 ```html
 <div class="group" role="group" aria-label="Period">
@@ -168,7 +171,7 @@ Plain HTML, no script. `form method="dialog"` closes it.
 <span><span class="dot warn pulse"></span>Degraded</span>
 ```
 
-- Alert and badge tones: `info ok warn danger`; a badge also takes `primary`. `.badge.outline` draws a border instead of a fill.
+- Alert and badge tones: `info ok warn danger`; a badge also takes `primary` and `secondary`. `.badge.outline` draws a border instead of a fill.
 - `.dot` is a status dot. `.pulse` makes it blink.
 
 ## Tables
@@ -184,7 +187,7 @@ Plain HTML, no script. `form method="dialog"` closes it.
 </div>
 ```
 
-- Always wrap a table in `.table-wrap` with `tabindex="0"`; it scrolls sideways on narrow screens.
+- Always wrap a table in `.table-wrap` with `tabindex="0"`; it scrolls sideways on narrow screens. `check.py` warns about a table outside one.
 - Table modifiers: `.hover .striped .bordered .compact`. Add `.sticky` to `.table-wrap` for a fixed header with a 70vh height limit.
 - `.num` right-aligns a number cell and equalises the digits.
 
@@ -314,7 +317,8 @@ A top bar, a sidebar and a main area. Above 768px the sidebar sits beside the co
 ```
 
 - `.wide-only` and `.narrow-only` show or hide any element at the 768px breakpoint.
-- Inside `nav.vertical`, an `h6` is a group heading.
+- Inside `nav.vertical`, an `h6` is a group heading. The current item gets the accent tint and a bar at its start edge.
+- `.topbar` is a bar in the accent color. Buttons, links and dropdowns inside it turn light; `.outline` on a button inside it adds a thin border.
 
 ## Utilities
 
@@ -329,17 +333,19 @@ A top bar, a sidebar and a main area. Above 768px the sidebar sits beside the co
 Every value is a CSS variable. Override on `:root` in project CSS, outside any layer.
 
 ```css
-:root { --r: 2px; --side: 13rem; --font-sans: "Inter", system-ui, sans-serif; }
+:root { --u: .3rem; --radius-factor: 2; --side: 13rem; }
 ```
 
-Main tokens: `--accent`, `--r`, `--side`, `--container`, `--h-control`, `--h-topbar`, `--font-sans`, `--font-serif`, `--font-mono`, `--dur`, `--ease`, spacing `--s-1` to `--s-7`, font sizes `--fs-xs` to `--fs-2xl`.
+Five primitives drive the rest: `--u` (base unit, 4px), `--ui-scale` (whole interface), `--density` (control and row height only: 1.25 touch size, 1 compact), `--radius-factor` (0 square, 1 default, 2 round) and `--fs-base` (body text, 16px; 14px with `data-density="compact"`). Spacing `--s-1` to `--s-7`, radii `--r-sm --r --r-lg`, control heights `--h-control --h-control-sm --h-control-lg`, `--h-topbar`, `--side` and the type scale `--fs-xs` to `--fs-3xl` are derived from them.
+
+Other main tokens: `--accent`, `--container`, `--font-sans`, `--font-serif`, `--font-mono`, `--dur`, `--ease`, neutrals `--bg --bg-raised --bg-2 --bg-3 --fg --fg-2 --fg-3 --line --line-2 --line-subtle`, shadows `--shadow-sm` to `--shadow-xl`.
 
 ## Complete class list
 
 Any class not named here is an error. Classes in the page's own `<style>` are the project's own.
 
 - Layout: `container narrow grid cols-2 cols-3 cols-4 cols-5 cols-6 stack row split between end top nowrap gap-sm gap-lg push center shell topbar brand burger sidebar vertical wide-only narrow-only`
-- Controls: `btn primary danger ok warn info ghost link icon block sm lg group field help error`
+- Controls: `btn primary secondary danger ok warn info ghost link icon block sm lg group field help error`
 - Content: `card alert badge outline dot pulse stat label value delta up down kv accordion empty prose mono zero`
 - Tables: `table-wrap sticky hover striped bordered compact num`
 - Navigation: `tabs active breadcrumb pagination dropdown`

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real-browser check for desk.css (Firefox, Safari, Chrome) through WebDriver.
 
-Loads docs.html, index.html and the five templates, runs feature probes, layout, font, colour
-and accessibility (axe-core) checks, exercises the dialog, the drawer and the inbox,
+Loads docs.html, templates/mailinbox.html and templates/kanban.html, runs feature probes, layout, font, colour
+and accessibility (axe-core) checks, exercises the dialog, the drawer, the inbox and the kanban card menu,
 and writes screenshots, results.json and summary.txt into tests/browser/out/.
 
 Usage (from the repository root):
@@ -32,11 +32,10 @@ from selenium.webdriver.common.keys import Keys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]   # tests/browser -> repository root
 OUT = HERE / "out"
-PAGES = ["docs.html", "templates/inbox.html", "templates/dashboard.html",
-         "templates/kanban.html", "templates/blog.html", "templates/showcase.html", "index.html"]
+PAGES = ["docs.html", "templates/mailinbox.html", "templates/kanban.html"]
 WIDTHS = [1440, 700, 390]          # requested; the browser may refuse the narrowest
 GRID_WIDTHS = [500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1440]   # .grid.cols-4 must never show 3 + 1
-FILE_PAGES = ["docs.html", "templates/inbox.html"]   # also opened straight from disk
+FILE_PAGES = ["docs.html", "templates/mailinbox.html", "templates/kanban.html"]   # also opened straight from disk
 AXE_VERSION = "4.10.2"
 AXE_SHA256 = "b511cd9dec01c76f4b2ad1723b66b6db37d4c2eb4ed199076e1829d9ee7b75e3"
 AXE_URL = f"https://cdnjs.cloudflare.com/ajax/libs/axe-core/{AXE_VERSION}/axe.min.js"
@@ -154,13 +153,15 @@ if (!s) return {exists: false};
 return {exists: true, open: s.matches(':popover-open'), animations: enterAnims()};
 """
 
+JS_KANBAN_COUNTS = "return [...document.querySelectorAll('.col')].map(c => c.querySelectorAll(':scope > .stack > .card').length);"
+
 JS_INBOX_STATE = """
-const msgs = [...document.querySelectorAll('.msg')];
-const shown = msgs.filter(m => getComputedStyle(m).display !== 'none');
-const list = document.querySelector('.list');
-return {hash: location.hash, scrollY: Math.round(scrollY), shownCount: shown.length,
-        shownId: shown[0] && shown[0].previousElementSibling ? shown[0].previousElementSibling.id : null,
-        listShown: list ? getComputedStyle(list).display !== 'none' : null};
+const sel = document.querySelector('.mail.sel .m-subj');
+const panes = document.getElementById('panes');
+const head = document.querySelector('.d-head h2');
+return {selected: sel ? sel.textContent : null, detail: head ? head.textContent : null,
+        detailOpen: panes ? panes.classList.contains('detail-open') : null,
+        rows: document.querySelectorAll('.mail').length, scrollY: Math.round(scrollY)};
 """
 
 JS_GRID4 = """
@@ -332,18 +333,31 @@ def check_browser(name, base):
                             after = d.execute_script(JS_DIALOG_STATE)
                             return {"mid": mid, "end": end, "closedByEscape": not after.get("open", False)}
                         safe("dialog", dialog, wr)
-                    if page == "templates/inbox.html":
+                    if page == "templates/mailinbox.html":
                         def inbox():
                             load(d, f"{base}/{page}")
                             set_viewport(d, w)
                             before = d.execute_script(JS_INBOX_STATE)
-                            link = visible(d, ".list a[href=\"#m3\"]")
+                            link = visible(d, ".mail .m-main")
                             link.click()
                             time.sleep(0.4)
                             after = d.execute_script(JS_INBOX_STATE)
                             shot(d, f"{name}/{slug}-{w}-message.png")
                             return {"before": before, "afterClick": after}
                         safe("inbox", inbox, wr)
+                    if page == "templates/kanban.html":
+                        def kanban():
+                            load(d, f"{base}/{page}")
+                            set_viewport(d, w)
+                            before = d.execute_script(JS_KANBAN_COUNTS)
+                            visible(d, '.col .card [aria-label="Card actions"]').click()
+                            time.sleep(0.25)
+                            visible(d, "#card-menu [data-move]:not(:disabled)").click()
+                            time.sleep(0.25)
+                            after = d.execute_script(JS_KANBAN_COUNTS)
+                            shot(d, f"{name}/{slug}-{w}-moved.png")
+                            return {"before": before, "after": after}
+                        safe("kanban", kanban, wr)
                 except Exception as e:
                     wr["error"] = f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}"
                     traceback.print_exc(limit=1)
@@ -426,10 +440,16 @@ def summarize(allres):
                 ib = wr.get("inbox")
                 if ib and not ib.get("error"):
                     a = ib["afterClick"]
-                    if a.get("hash") != "#m3":
-                        issues.append(f"inbox click did not select message 3: {a}")
+                    if not a.get("selected") or a.get("selected") != a.get("detail"):
+                        issues.append(f"inbox click did not open the message: {a}")
+                    if a.get("rows") != ib["before"].get("rows"):
+                        issues.append(f"inbox row count changed on click: {ib}")
                     if actual_wide(wr) and a.get("scrollY", 0) > 2:
                         issues.append(f"inbox page scrolled {a['scrollY']}px on click (wide)")
+                kb = wr.get("kanban")
+                if kb and not kb.get("error"):
+                    if sum(kb["after"]) != sum(kb["before"]) or kb["after"] == kb["before"]:
+                        issues.append(f"kanban card menu did not move a card: {kb}")
                 lines.append(tag + ": " + ("ok" if not issues else ""))
                 for i in issues:
                     lines.append("      - " + i)

@@ -110,10 +110,13 @@ class Guide(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    def test_docs_and_templates_are_clean(self):
-        pages = [os.path.join(ROOT, "docs.html"), os.path.join(ROOT, "index.html")]
-        folder = os.path.join(ROOT, "templates")
-        pages += sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".html"))
+    def test_docs_index_and_templates_are_clean(self):
+        tdir = os.path.join(ROOT, "templates")
+        pages = [os.path.join(ROOT, n) for n in ("docs.html", "index.html") if os.path.exists(os.path.join(ROOT, n))]
+        pages += sorted(os.path.join(tdir, n) for n in os.listdir(tdir) if n.endswith(".html"))
+        self.assertIn(os.path.join(ROOT, "docs.html"), pages)
+        self.assertIn(os.path.join(tdir, "mailinbox.html"), pages)
+        self.assertIn(os.path.join(tdir, "kanban.html"), pages)
         code, out = run_check("--strict", *pages)
         self.assertEqual(code, 0, out)
 
