@@ -713,6 +713,10 @@
   .topbar nav a { color: var(--tb-muted); }
   .topbar nav a:hover { color: var(--tb-fg); background: var(--tb-hover); }
   .topbar nav a[aria-current] { color: var(--tb-fg); background: var(--tb-hover); }
+  .topbar ol.breadcrumb { margin: 0; min-width: 0; }
+  .topbar ol.breadcrumb, .topbar ol.breadcrumb a, .topbar ol.breadcrumb li + li::before { color: var(--tb-muted); }
+  .topbar ol.breadcrumb a:hover { color: var(--tb-fg); }
+  .topbar ol.breadcrumb [aria-current] { color: var(--tb-fg); }
   .topbar :focus-visible { outline-color: var(--tb-fg); }
 
   /* hover and focus changes ease instead of snapping */

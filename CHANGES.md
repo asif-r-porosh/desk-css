@@ -30,4 +30,5 @@ The new skin replaced the original look of desk.css. The API stayed the same: al
 - `templates/kanban.html` is interactive: drag and drop between columns and within a column, a card menu (move to a column, move up or down, delete) for touch screens and keyboards, search, a filter, and a working new-card dialog. Plain JavaScript, no saving.
 - Forced colors (Windows High Contrast): the switch, the checked radio, the current tab, the current item in a nav, pagination or segmented control, and the pressed segmented button stay visible. Before, the switch and the checked radio showed nothing, and the current and pressed states looked the same as the unselected ones.
 - `.topbar .brand` shrinks with an ellipsis instead of pushing the bar wider than a 320px screen.
+- A breadcrumb inside `.topbar` takes the bar's colors; before, the link text kept the page-body grey and was unreadable on the accent bar.
 - `tests/browser/` now opens `docs.html`, `templates/mailinbox.html` and `templates/kanban.html`, and moves a kanban card between columns with the card menu.

@@ -318,7 +318,7 @@ A top bar, a sidebar and a main area. Above 768px the sidebar sits beside the co
 
 - `.wide-only` and `.narrow-only` show or hide any element at the 768px breakpoint.
 - Inside `nav.vertical`, an `h6` is a group heading. The current item gets the accent tint and a bar at its start edge.
-- `.topbar` is a bar in the accent color. Buttons, links and dropdowns inside it turn light; `.outline` on a button inside it adds a thin border.
+- `.topbar` is a bar in the accent color. Buttons, links and dropdowns inside it turn light; `.outline` on a button inside it adds a thin border. An `ol.breadcrumb` inside it takes the bar's colors (the current item in full strength, the rest muted).
 
 ## Utilities
 
