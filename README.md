@@ -138,14 +138,14 @@ python3 tools/build.py
 
 That writes the readable and minified files to `dist/`, copies `src/DESK.md` and `src/check.py` there, and refreshes the icon list in `docs.html`. Python 3 is the only requirement.
 
-Updating the fonts or the icon set needs `fonttools` and `brotli`:
+Updating the fonts needs only the two npm packages below; rebuilding the icon set needs `fonttools` and `brotli`:
 
 ```sh
-python3 tools/build.py --plex <plex-sans-package> <plex-mono-package>
+python3 tools/build.py --fonts <open-sans-package> <noto-sans-mono-package>
 python3 tools/build.py --icons <SymbolsNerdFont-Regular.ttf>
 ```
 
-The font files come from the npm packages `@fontsource/open-sans` and `@fontsource/noto-sans-mono` (their `files/` folders, Latin and Latin Extended). They are copied unchanged. Note: `tools/build.py --fonts` still copies the old IBM Plex files and needs rewriting before it is used again.
+The font files come from the npm packages `@fontsource/open-sans` and `@fontsource/noto-sans-mono` (their `files/` folders, Latin and Latin Extended). They are copied unchanged. `tools/build.py --fonts` copies them from the installed packages.
 
 ## License
 
