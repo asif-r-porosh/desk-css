@@ -21,7 +21,7 @@ No JavaScript. No build step. No 12-column grid.
 - Plain HTML styled out of the box: text, tables, forms, dialogs, details.
 - A small set of components: buttons, cards, alerts, badges, tabs, dropdowns, toasts, stats.
 - An app shell with a sidebar that becomes a drawer on phones.
-- IBM Plex Sans for text and IBM Plex Mono for code, bundled as IBM publishes them; serif text uses the system font.
+- Open Sans for text and Noto Sans Mono for code (Noto Sans comes from the same Droid Sans as Open Sans), bundled as Fontsource publishes them; serif text uses the system font.
 - Light and dark mode, following the system setting by default.
 - Ten accent presets (each tuned for AA contrast in light and dark mode), or any one color, from which the related shades are derived.
 - An optional paper look: warm matte neutrals, flat shadows and a fine grain.
@@ -145,7 +145,7 @@ python3 tools/build.py --plex <plex-sans-package> <plex-mono-package>
 python3 tools/build.py --icons <SymbolsNerdFont-Regular.ttf>
 ```
 
-The Plex packages are the npm packages `@ibm/plex-sans` and `@ibm/plex-mono` (their `fonts/split/woff2/` folders). The files are copied byte for byte: IBM's licence reserves the name "Plex" for the unmodified fonts, so the fonts are never subset or renamed.
+The font files come from the npm packages `@fontsource/open-sans` and `@fontsource/noto-sans-mono` (their `files/` folders, Latin and Latin Extended). They are copied unchanged. Note: `tools/build.py --fonts` still copies the old IBM Plex files and needs rewriting before it is used again.
 
 ## License
 
@@ -153,7 +153,7 @@ desk.css is released under the [MIT License](LICENSE).
 
 Fonts and icons carry their own licenses, included in `dist/fonts/`:
 
-- IBM Plex Sans and IBM Plex Mono: SIL Open Font License 1.1 (`LICENSE-IBM-Plex.txt`).
+- Open Sans and Noto Sans Mono: SIL Open Font License 1.1 (`LICENSE-Open-Sans.txt`, `LICENSE-Noto-Sans-Mono.txt`).
 - Material Design Icons: Apache 2.0, with the Pictogrammers notice (`LICENSE-Material-Design-Icons.txt`).
 - Nerd Fonts Symbols, the source of the icon glyphs: MIT (`LICENSE-Nerd-Fonts.txt`).
 

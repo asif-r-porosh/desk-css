@@ -19,7 +19,7 @@ There is no JavaScript and no build step. These rules are the same for every age
 Copy these from `dist/` into the project, side by side:
 
 - `desk.min.css`: the library. Required.
-- `desk.icons.min.css` and `fonts/`: icons and fonts (IBM Plex Sans and Mono, IBM's own files). Optional but expected. The fonts load from `fonts/` next to the CSS.
+- `desk.icons.min.css` and `fonts/`: icons and fonts (Open Sans and Noto Sans Mono, the Fontsource files unchanged). Optional but expected. The fonts load from `fonts/` next to the CSS.
 - `icons.json`, `check.py`: for the agent only. Not needed on the server.
 
 ## Minimal page
