@@ -668,6 +668,8 @@
   }
   [data-tip]:is(:hover, :focus-visible)::after { display: block; opacity: 1; }
   @starting-style { [data-tip]:is(:hover, :focus-visible)::after { opacity: 0; } }
+  /* a dropdown button with a tip: the tip takes the ::after slot from the arrow (both drawn there merged into a tilted black box) */
+  details.dropdown > summary[data-tip]::after { content: attr(data-tip); width: auto; height: auto; margin: 0; border: 0; transform: translateX(-50%); }
 
   /* data display */
   dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: .3rem var(--s-4); }

@@ -236,7 +236,7 @@ Plain HTML, no script. `form method="dialog"` closes it.
 ```
 
 - Put one `.toasts` container at the end of `<body>`. A script adds and removes `.toast` elements (`.toast` takes a tone).
-- `data-tip="text"` on any element gives a tooltip.
+- `data-tip="text"` on any element gives a tooltip. On the `summary` of a `details.dropdown` the tip replaces the arrow, so use it on icon-only dropdown buttons.
 
 ## Stats, lists, text blocks
 
