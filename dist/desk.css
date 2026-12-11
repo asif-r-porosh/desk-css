@@ -48,10 +48,11 @@
     --fs-xl: round(calc(var(--fs-base) * 1.25), 2px);
     --fs-2xl: round(calc(var(--fs-base) * 1.5), 2px);
     --fs-3xl: round(calc(var(--fs-base) * 2), 2px);
-    /* line heights are whole pixels on the 4px grid: 14/20, 16/24, 18/28 (small text 12/16, 14/20, 16/24) */
-    --lh: round(calc(var(--fs-base) * 1.5), var(--u));
-    --lh-sm: round(calc(var(--fs-sm) * 1.4), var(--u));
-    --lh-xs: round(calc(var(--fs-xs) * 1.4), var(--u));
+    /* line heights: 1.45 times the text size, rounded to the 4px grid, so a line is always whole pixels:
+       12/16, 14/20, 16/24, 18/28. Every element works its own line height out from its own size (see the :where rule below). */
+    --lh: round(calc(var(--fs-base) * 1.45), var(--u));
+    --lh-sm: round(calc(var(--fs-sm) * 1.45), var(--u));
+    --lh-xs: round(calc(var(--fs-xs) * 1.45), var(--u));
     --lh-tight: 1.25;
 
     /* motion */
@@ -254,6 +255,7 @@
 @layer desk.base {
   *, *::before, *::after { box-sizing: border-box; }
   html { font-size: calc(100% * var(--ui-scale)); -webkit-text-size-adjust: 100%; }
+  :where(*, ::before, ::after) { line-height: round(calc(1em * 1.45), var(--u)); }
   body {
     margin: 0;
     font-family: var(--font-sans);
@@ -291,6 +293,8 @@
   :is(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0; }
 
   p, ul, ol, dl, blockquote, pre, table, figure, fieldset, details { margin: 0 0 var(--gap-block); }
+  /* inside a dialog or a card, blocks sit one step closer: the box is small and the reader is already inside it */
+  dialog, .card { --gap-block: var(--gap-group); }
   :is(p, ul, ol, dl, blockquote, pre, table, figure):last-child { margin-bottom: 0; }
   ul, ol { padding-inline-start: 1.4em; }
   li + li { margin-top: var(--s-1); }
@@ -546,7 +550,7 @@
     border-bottom: 1px solid var(--line); font-weight: var(--w-bold);
   }
   .card > header { background: var(--bg-raised); border-bottom-color: var(--line-subtle); border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0; font-size: var(--fs-sm); }
-  :is(.card, dialog, dialog > form) > header :is(h1, h2, h3, h4, h5, h6) { margin: 0; font-size: var(--fs-lg); font-family: inherit; letter-spacing: 0; text-transform: none; color: inherit; font-weight: var(--w-bold); }
+  :is(.card, dialog, dialog > form) > header :is(h1, h2, h3, h4, h5, h6) { margin: 0; font-size: var(--fs-lg); line-height: round(calc(1em * 1.2), var(--u)); font-family: inherit; letter-spacing: 0; text-transform: none; color: inherit; font-weight: var(--w-bold); }
   .card > header :is(h1, h2, h3, h4, h5, h6) { font-size: var(--fs-sm); }
   :is(.card, dialog, dialog > form) > footer {
     display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2);
