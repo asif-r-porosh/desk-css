@@ -338,6 +338,8 @@ Every value is a CSS variable. Override on `:root` in project CSS, outside any l
 
 Five primitives drive the rest: `--u` (base unit, 4px), `--ui-scale` (whole interface), `--density` (control and row height only: 1.25 touch size, 1 compact), `--radius-factor` (0 square, 1 default, 2 round) and `--fs-base` (body text, 16px; 14px with `data-density="compact"`). Spacing `--s-1` to `--s-7`, radii `--r-sm --r --r-lg`, control heights `--h-control --h-control-sm --h-control-lg`, `--h-topbar`, `--side` and the type scale `--fs-xs` to `--fs-3xl` are derived from them.
 
+Type and space sit on the 4px grid. Text sizes are whole pixels (`--fs-xs` is never below 12px). Every element works out its line height from its own size, 1.45 times, rounded to the 4px grid: 12/16, 14/20, 16/24, 18/28. `--lh`, `--lh-sm` and `--lh-xs` give those values for body, small and label text. Gaps come from four steps that `data-density` sets: `--gap-tight` (8px), `--gap-group` (16px, 12px compact), `--gap-block` (24px, 16px compact) and `--gap-section` (32px, 24px compact). Paragraphs, lists and tables use the block gap; headings use the section or block gap above and the tight gap below; a heading straight after a heading sits 8px below it. Inside a `dialog` or a `.card` the block gap is one step closer (the group gap). Control heights snap to the grid too: 40px normal and 32px compact, small 32 and 28, large 48 and 40.
+
 Other main tokens: `--accent`, `--container`, `--font-sans`, `--font-serif`, `--font-mono`, `--dur`, `--ease`, neutrals `--bg --bg-raised --bg-2 --bg-3 --fg --fg-2 --fg-3 --line --line-2 --line-subtle`, shadows `--shadow-sm` to `--shadow-xl`.
 
 ## Complete class list
