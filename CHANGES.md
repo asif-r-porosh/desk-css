@@ -32,3 +32,12 @@ The new skin replaced the original look of desk.css. The API stayed the same: al
 - `.topbar .brand` shrinks with an ellipsis instead of pushing the bar wider than a 320px screen.
 - A breadcrumb inside `.topbar` takes the bar's colors; before, the link text kept the page-body grey and was unreadable on the accent bar.
 - `tests/browser/` now opens `docs.html`, `templates/mailinbox.html` and `templates/kanban.html`, and moves a kanban card between columns with the card menu.
+
+## Later: fonts, type scale and gaps on a 4px grid
+
+1. **Fonts replaced again.** Open Sans (400, 400 italic, 500, 600) and Noto Sans Mono replace IBM Plex, as the Fontsource files, unchanged. Projects must copy the new `fonts/` folder (the Plex files are gone). `tools/build.py --plex` is now `--fonts`.
+2. **Type scale in whole pixels, line heights on the 4px grid.** Sizes are rounded to whole pixels (`--fs-xs` never below 12px). Every element works out its line height as 1.45 times its own size, rounded to 4px: 12/16, 14/20, 16/24, 18/28. `--lh` is now a length (it was the number 1.5); `--lh-sm` and `--lh-xs` are new. Heading sizes at the compact 14px base are 18, 22 and 28px (they were 20, 24 and 30).
+3. **Four gap tokens set by density:** `--gap-tight` (8px), `--gap-group` (16px, 12px compact), `--gap-block` (24px, 16px compact) and `--gap-section` (32px, 24px compact). Paragraphs, lists and tables use the block gap, so normal density has roomier text than before; compact keeps 16px. Headings use fixed gaps instead of em, and a heading straight after a heading sits 8px below it. Inside `dialog` and `.card` the block gap is one step closer.
+4. **Control heights snap to the grid:** 40 and 32px, small 32 and 28px (was 32.5 and 26), large 48 and 40px.
+5. **Needs** `round()` in CSS: Chrome 125, Firefox 118, Safari 15.4 (the library's own floor is already higher).
+

@@ -8,12 +8,11 @@ Usage:
       refreshes the icon cheat sheet in docs.html (and templates/showcase.html
       when present). Needs only Python 3.
 
-  python3 tools/build.py --plex <sans-package> <mono-package>
-      Same, after copying the IBM Plex web fonts into dist/fonts/ unchanged
-      (byte for byte: the licence reserves the name "Plex", so the files must not be
-      subset or re-encoded). <sans-package> and <mono-package> are the unpacked npm
-      packages @ibm/plex-sans and @ibm/plex-mono (the folders named "package").
-      Copies the Latin and extended-Latin files named by PLEX_SANS, PLEX_MONO and PLEX_SLICES, and the licence.
+  python3 tools/build.py --fonts <open-sans-package> <noto-sans-mono-package>
+      Same, after copying the web fonts into dist/fonts/ unchanged. The two arguments are the
+      installed npm packages @fontsource/open-sans and @fontsource/noto-sans-mono
+      (the folders under node_modules/@fontsource/). Copies the Latin and extended-Latin
+      files named by FONT_FILES and FONT_SLICES, and the two licences.
 
   python3 tools/build.py --icons <symbols-nerd-font.ttf>
       Same, after rebuilding the icon font (needs fonttools and brotli):
@@ -38,9 +37,11 @@ EMBED_LIMIT = 30 * 1024
 
 LAYOUT_FEATURES = "kern,liga,ccmp,locl,mark,mkmk,tnum,case"
 
-PLEX_SANS = ["Regular", "Italic", "Medium", "SemiBold"]
-PLEX_MONO = ["Regular"]
-PLEX_SLICES = ["Latin1", "Latin2"]   # Latin1: basic Latin and common punctuation. Latin2: extended Latin, loaded only when a page needs it.
+# (our file name, Fontsource file name without the subset and extension)
+FONT_FILES_SANS = [("OpenSans-Regular", "open-sans-%s-400-normal"), ("OpenSans-Italic", "open-sans-%s-400-italic"),
+                   ("OpenSans-Medium", "open-sans-%s-500-normal"), ("OpenSans-SemiBold", "open-sans-%s-600-normal")]
+FONT_FILES_MONO = [("NotoSansMono-Regular", "noto-sans-mono-%s-400-normal")]
+FONT_SLICES = [("Latin1", "latin"), ("Latin2", "latin-ext")]   # Latin1: basic Latin and common punctuation. Latin2: extended Latin, loaded only when a page needs it.
 
 
 # ---------- fonts (optional step) ----------
@@ -90,25 +91,24 @@ def read_icons():
     return icons
 
 
-def copy_plex(sans_pkg, mono_pkg):
+def copy_fonts(sans_pkg, mono_pkg):
     fonts = os.path.join(DIST, "fonts")
     os.makedirs(fonts, exist_ok=True)
     count = 0
-    for pkg, family, styles in ((sans_pkg, "IBMPlexSans", PLEX_SANS), (mono_pkg, "IBMPlexMono", PLEX_MONO)):
-        folder = os.path.join(pkg, "fonts", "split", "woff2")
-        for style in styles:
-            for sl in PLEX_SLICES:
-                name = f"{family}-{style}-{sl}.woff2"
-                src = os.path.join(folder, name)
+    for pkg, files, licence_name in ((sans_pkg, FONT_FILES_SANS, "LICENSE-Open-Sans.txt"),
+                                     (mono_pkg, FONT_FILES_MONO, "LICENSE-Noto-Sans-Mono.txt")):
+        for ours, stem in files:
+            for tag, subset in FONT_SLICES:
+                src = os.path.join(pkg, "files", (stem % subset) + ".woff2")
                 if not os.path.exists(src):
                     sys.exit(f"missing {src}")
-                shutil.copyfile(src, os.path.join(fonts, name))
+                shutil.copyfile(src, os.path.join(fonts, f"{ours}-{tag}.woff2"))
                 count += 1
-    licence = os.path.join(sans_pkg, "LICENSE.txt")
-    if not os.path.exists(licence):
-        sys.exit(f"missing {licence}")
-    shutil.copyfile(licence, os.path.join(fonts, "LICENSE-IBM-Plex.txt"))
-    print(f"fonts: {count} IBM Plex files, copied unchanged")
+        licence = os.path.join(pkg, "LICENSE")
+        if not os.path.exists(licence):
+            sys.exit(f"missing {licence}")
+        shutil.copyfile(licence, os.path.join(fonts, licence_name))
+    print(f"fonts: {count} files (Open Sans, Noto Sans Mono), copied unchanged")
 
 
 def build_icons(symbols):
@@ -218,8 +218,8 @@ def report():
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] == "--plex" and len(args) == 3:
-        copy_plex(args[1], args[2])
+    if args and args[0] == "--fonts" and len(args) == 3:
+        copy_fonts(args[1], args[2])
     elif args and args[0] == "--icons" and len(args) == 2:
         need_tools()
         build_icons(args[1])
