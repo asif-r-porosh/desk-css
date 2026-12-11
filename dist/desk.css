@@ -213,8 +213,8 @@
     --bar-bg: light-dark(#000000, #282929); --bar-fg: light-dark(#ffffff, #eef0f1);
   }
 
-  /* paper look: <html data-paper>. Matte warm neutrals with no pure white or black, flat shadows and a fine grain (see desk.base).
-     It only changes the neutrals, shadows and grain, so it works with every accent. */
+  /* paper look: <html data-paper> (warm) or <html data-paper="normal"> (neutral, newspaper-like). Matte neutrals with no pure white or black,
+     flat shadows and a fine grain (see desk.base). It only changes the neutrals, shadows and grain, so it works with every accent. */
   :root[data-paper] {
     --bg:        light-dark(#f4efe6, #1d1b18);
     --bg-raised: light-dark(#f9f6ef, #23211d);
@@ -240,6 +240,28 @@
     --shadow-lg: 0 3px 10px light-dark(rgb(70 50 20 / .10), rgb(0 0 0 / .36));
     --shadow-xl: 0 8px 24px light-dark(rgb(70 50 20 / .14), rgb(0 0 0 / .44));
     --backdrop: light-dark(rgb(40 30 15 / .40), rgb(0 0 0 / .58));
+  }
+
+  /* normal paper: the same keys, neutral grey-white instead of warm cream. Status colors and accents come from the warm block above. */
+  :root[data-paper="normal"] {
+    --bg:        light-dark(#ecebe6, #1c1c1b);
+    --bg-raised: light-dark(#f6f5f2, #222221);
+    --bg-2:      light-dark(#e3e2dc, #161615);
+    --bg-3:      light-dark(#dcdad4, #2c2c2a);
+    --bg-overlay: light-dark(#f7f6f3, #252524);
+    --fg:        light-dark(#1f1f1d, #e6e5e1);
+    --fg-2:      light-dark(#46453f, #bab9b3);
+    --fg-3:      light-dark(#5a5952, #9a9993);
+    --fg-off:    light-dark(#a09f97, #5f5e59);
+    --line:      light-dark(#d4d2ca, #343432);
+    --line-2:    light-dark(#bcbab1, #494946);
+    --line-subtle: light-dark(#e0ded7, #2b2b29);
+    --mark:      light-dark(#eee3a8, #4d3f12);
+    --shadow-sm: 0 1px 0 light-dark(rgb(30 30 28 / .07), rgb(0 0 0 / .30));
+    --shadow-md: 0 1px 3px light-dark(rgb(30 30 28 / .08), rgb(0 0 0 / .32));
+    --shadow-lg: 0 3px 10px light-dark(rgb(30 30 28 / .10), rgb(0 0 0 / .36));
+    --shadow-xl: 0 8px 24px light-dark(rgb(30 30 28 / .14), rgb(0 0 0 / .44));
+    --backdrop: light-dark(rgb(20 20 18 / .40), rgb(0 0 0 / .58));
   }
 
   /* tones: --tone for text and borders, --tone-bg for tinted surfaces, --tone-fill + --tone-on + --tone-hover for solid buttons */
@@ -271,14 +293,18 @@
   }
   * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 
-  /* paper grain, only with <html data-paper>: one fixed, click-through layer of fine light and dark specks (an inline SVG, no image file)
-     at low opacity, so it reads the same in both themes. */
+  /* paper grain, only with <html data-paper>: one fixed, click-through layer of two small grey pictures (dist/paper/): a fine
+     pebbly grain tile and a sparse specks tile of another size, so they never repeat together. Mid grey is neutral and soft-light
+     keeps the page color where it is set. --paper-strength (0 to 1, default .25) sets how much shows; dark pages get a quarter of it. */
   :root[data-paper]::after {
     content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='4 0 0 0 -1.5 4 0 0 0 -1.5 4 0 0 0 -1.5 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url%28%23n%29'/%3E%3C/svg%3E");
-    background-size: 180px 180px; opacity: .055;
+    background-image: url("paper/specks.webp"), url("paper/grain.webp");
+    background-size: 640px 640px, 256px 256px; background-repeat: repeat;
+    mix-blend-mode: soft-light; opacity: var(--paper-strength, .25);
   }
-  @media print { :root[data-paper]::after { display: none; } }
+  :root[data-paper][data-theme="dark"]::after { opacity: calc(var(--paper-strength, .25) * .28); }
+  @media (prefers-color-scheme: dark) { :root[data-paper]:not([data-theme="light"])::after { opacity: calc(var(--paper-strength, .25) * .28); } }
+  @media print, (forced-colors: active), (prefers-contrast: more) { :root[data-paper]::after { display: none; } }
 
   h1, h2, h3, h4, h5, h6 { margin: var(--gap-block) 0 var(--gap-tight); line-height: round(up, calc(1em * 1.25), var(--u)); font-weight: var(--w-bold); text-wrap: balance; }
   h1, h2 { margin-top: var(--gap-section); }

@@ -53,9 +53,9 @@ Four optional attributes on `<html>`. Leave one out for its default.
 | `data-theme` | `light`, `dark` | follows the system |
 | `data-density` | `compact` | touch size: 16px text, 40px controls (`compact`: 14px text, 32px controls) |
 | `data-accent` | `royalblue`, `slateblue`, `slategrey`, `seagreen`, `indigo`, `forestgreen`, `darkred`, `firebrick`, `orange`, `black` | `forestgreen` |
-| `data-paper` | present or absent | absent |
+| `data-paper` | absent, present (warm) or `normal` | absent |
 
-Each accent preset carries its own light and dark fill, the text on it, the accent as text, and the top bar colors, all at WCAG AA (4.5:1). `data-paper` adds warm matte neutrals, flat shadows and a fine grain; it works with every accent.
+Each accent preset carries its own light and dark fill, the text on it, the accent as text, and the top bar colors, all at WCAG AA (4.5:1). `data-paper` adds warm matte neutrals (`data-paper="normal"`: neutral grey-white ones), flat shadows and a fine grain; it works with every accent. The grain is two small pictures in `paper/` next to the CSS; `--paper-strength` (0 to 1, default .25) sets how much shows.
 
 Any other accent: `:root { --accent: #c2410c; }` (set it once; the text on it, the ink and the tint are derived). Status colors never follow the accent.
 

@@ -41,3 +41,10 @@ The new skin replaced the original look of desk.css. The API stayed the same: al
 4. **Control heights snap to the grid:** 40 and 32px, small 32 and 28px (was 32.5 and 26), large 48 and 40px.
 5. **Needs** `round()` in CSS: Chrome 125, Firefox 118, Safari 15.4 (the library's own floor is already higher).
 
+## Later: paper look, warm and normal, and a new grain
+
+1. **`data-paper="normal"`** is new: the paper look with neutral, newspaper-like greys (page about #ecebe6 in light, #1c1c1b in dark) instead of warm cream. An empty `data-paper` still means warm, so nothing existing changes colour.
+2. **A new grain.** The inline SVG noise is gone. Two small grey pictures replace it, `paper/grain.webp` (256 px, 28 KB) and `paper/specks.webp` (640 px, 3.5 KB), drawn by `tools/make_paper.py` (fine pebbly grain lit from the side, sparse round specks). They sit in two layers of different size, so they never repeat together, and are blended with soft light, so the page color stays where it is set (the old overlay shifted it by 5 to 7 levels). `--paper-strength` (default .25) sets how much shows; dark pages get a quarter of it.
+3. **The pictures must be served next to the CSS**, like `fonts/`. `tools/build.py` copies `src/paper/` to `dist/paper/`.
+4. The grain is also hidden in forced-colors mode and with `prefers-contrast: more`, as well as in print.
+

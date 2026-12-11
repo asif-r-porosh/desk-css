@@ -24,7 +24,7 @@ No JavaScript. No build step. No 12-column grid.
 - Open Sans for text and Noto Sans Mono for code (Noto Sans comes from the same Droid Sans as Open Sans), bundled as Fontsource publishes them; serif text uses the system font.
 - Light and dark mode, following the system setting by default.
 - Ten accent presets (each tuned for AA contrast in light and dark mode), or any one color, from which the related shades are derived.
-- An optional paper look: warm matte neutrals, flat shadows and a fine grain.
+- An optional paper look, warm or neutral: matte surfaces, flat shadows and a fine grain.
 - Touch-size controls by default (40px), with a compact mode (32px).
 - 170 optional icons, typed straight into text.
 
@@ -54,7 +54,7 @@ Four attributes on `<html>` change the whole page. Without these attributes, the
 - `data-theme`: `light` or `dark`. Default follows the system.
 - `data-density`: `normal` (16px text, 40px controls) or `compact` (14px text, 32px controls).
 - `data-accent`: `royalblue`, `slateblue`, `slategrey`, `seagreen`, `indigo`, `forestgreen`, `darkred`, `firebrick`, `orange` or `black`. Default is `forestgreen`. The presets and their contrast numbers are in `docs.html`.
-- `data-paper`: present or absent. Warm matte neutrals, flat shadows and a fine grain. Default is absent.
+- `data-paper`: absent, present (warm cream) or `normal` (neutral, newspaper-like). Matte surfaces, flat shadows and a fine grain made of two small pictures, `paper/grain.webp` and `paper/specks.webp`, which must be served next to the CSS (like `fonts/`). `--paper-strength` (0 to 1, default .25) sets how much grain shows. Default is absent.
 
 Any other accent color takes one line:
 

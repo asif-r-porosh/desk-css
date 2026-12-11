@@ -28,7 +28,7 @@
         <li><button type="button" data-accent="firebrick">FireBrick</button></li>
         <li><button type="button" data-accent="orange">Orange</button></li>
         <li><button type="button" data-accent="black">Black</button></li>
-        <li><button type="button" id="paper-btn" aria-pressed="false">Paper look</button></li>
+        <li><button type="button" id="paper-btn" aria-pressed="false">Paper: off</button></li>
       </ul>
     </details>
     <button class="ghost icon" id="density-btn" aria-label="Toggle compact density" data-tip="Compact">&#xF0278;</button>
@@ -115,7 +115,7 @@
             <tr><td><code>data-theme</code></td><td><code>light</code>, <code>dark</code></td><td>Follows the system setting</td></tr>
             <tr><td><code>data-density</code></td><td><code>normal</code>, <code>compact</code></td><td><code>normal</code>: 16px text, 40px controls (touch size). <code>compact</code>: 14px text, 32px controls.</td></tr>
             <tr><td><code>data-accent</code></td><td><code>royalblue</code>, <code>slateblue</code>, <code>slategrey</code>, <code>seagreen</code>, <code>indigo</code>, <code>forestgreen</code>, <code>darkred</code>, <code>firebrick</code>, <code>orange</code> or <code>black</code></td><td><code>forestgreen</code></td></tr>
-            <tr><td><code>data-paper</code></td><td>present or absent</td><td>Absent. Present: warm matte paper neutrals, flat shadows and a fine grain.</td></tr>
+            <tr><td><code>data-paper</code></td><td>absent, present or <code>normal</code></td><td>Absent. Present: warm matte paper neutrals, flat shadows and a fine grain. <code>normal</code>: the same with neutral, newspaper-like greys.</td></tr>
           </tbody>
         </table>
       </div>
@@ -148,7 +148,7 @@
       <p>The accent as text (links, the active tab, tinted buttons) is darkened in light mode for RoyalBlue, SlateBlue, SlateGrey, MediumSeaGreen, ForestGreen and Orange, so it passes 4.5:1 on the surface and on the accent tint. On Black, the dark-mode fill is a near white, because a black fill cannot show on a dark surface.</p>
 
       <h3 id="paper">Paper look</h3>
-      <p>Add <code>data-paper</code> to <code>&lt;html&gt;</code> for a matte, printed feel: warm neutrals with no pure white or black, flat low shadows, and a fine grain from one tiny inline SVG (no image file). It changes only the neutrals, the shadows and the grain, so it works with every accent and in light and dark mode. The grain is one fixed layer that ignores the pointer, and it is hidden when printing.</p>
+      <p>Add <code>data-paper</code> to <code>&lt;html&gt;</code> for a matte, printed feel: warm neutrals with no pure white or black, flat low shadows, and a fine grain. Use <code>data-paper="normal"</code> for neutral, newspaper-like greys instead of warm cream. It changes only the neutrals, the shadows and the grain, so it works with every accent and in light and dark mode. The grain is one fixed layer that ignores the pointer. It is two small pictures, <code>paper/grain.webp</code> and <code>paper/specks.webp</code> (about 32 KB together), blended with soft light, so they must be served next to the CSS like the fonts. <code>--paper-strength</code> (0 to 1, default .25) sets how much grain shows. The grain is hidden when printing, in forced-colors mode and with more contrast.</p>
 
       <div class="alert info"><span>&#xF02FC;</span><div>Status colors (ok, warn, danger, info) and the greys never follow the accent, so a failed item never looks like a healthy one.</div></div>
     </section>
@@ -921,8 +921,11 @@ OA-02  degraded  window=10  dlr_p95=94.0s</code></pre>
     }
   });
   $('paper-btn').addEventListener('click', e => {
-    const on = !root.hasAttribute('data-paper');
-    if (on) root.setAttribute('data-paper', ''); else root.removeAttribute('data-paper');
+    const was = !root.hasAttribute('data-paper') ? 'off' : root.getAttribute('data-paper') === 'normal' ? 'normal' : 'warm';
+    const next = { off: 'warm', warm: 'normal', normal: 'off' }[was];
+    const on = next !== 'off';
+    if (next === 'off') root.removeAttribute('data-paper'); else root.setAttribute('data-paper', next === 'normal' ? 'normal' : '');
+    e.currentTarget.textContent = 'Paper: ' + next;
     e.currentTarget.setAttribute('aria-pressed', on);
     e.currentTarget.classList.toggle('primary', on);
     fillTokens();
